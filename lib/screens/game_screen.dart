@@ -8,7 +8,11 @@ import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as image_lib;
 import 'package:image_picker/image_picker.dart';
 import '../models/game_category.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations.dart';
+import '../services/app_localizations_extra.dart';
 import '../services/auth_service.dart';
+import '../services/language_provider.dart';
 import '../services/puzzle_engine.dart';
 
 // ── Paleta GeoMemory ──────────────────────────────────────────────────────────
@@ -339,8 +343,7 @@ class _GameScreenState extends State<GameScreen>
         : await compute(
             _processIsolate, _ProcessParams(rawBytes, _rows, _cols));
     if (result.pieces.isEmpty || result.squareJpeg.isEmpty) {
-      throw Exception(
-          'La imagen no es un JPG/PNG válido o está dañada');
+      throw Exception(_l.invalidImage);
     }
     final uiImg = await _decodeToUiImage(result.squareJpeg);
     final pieces = result.pieces.map((m) => PuzzlePiece(
@@ -477,7 +480,7 @@ class _GameScreenState extends State<GameScreen>
       // Solo en modo debug: avisa al desarrollador de qué archivo falla.
       if (kDebugMode && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('$assetProblem. Usando foto de Wikipedia.'),
+          content: Text('$assetProblem. ${_l.usingWikiPhoto}'),
           backgroundColor: Colors.orange[900],
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 6)));
@@ -487,8 +490,7 @@ class _GameScreenState extends State<GameScreen>
       if (!mounted) return;
       setState(() {
         _loading  = false;
-        _errorMsg = 'No se pudo cargar la imagen del nivel '
-            '${widget.level}: $assetProblem';
+        _errorMsg = '${_l.imageLoadError(widget.level)}\n$assetProblem';
       });
     }
   }
@@ -669,13 +671,12 @@ class _GameScreenState extends State<GameScreen>
               child: const Icon(Icons.restart_alt_rounded,
                   color: Colors.redAccent, size: 28)),
             const SizedBox(height: 14),
-            const Text('¿Reiniciar el nivel?', style: TextStyle(
+            Text(_l.restartTitle, style: const TextStyle(
                 color: Colors.white, fontSize: 18,
                 fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             Text(
-              'Se quitarán las $placed piezas colocadas y los '
-              '$_moves movimientos. Las piezas se volverán a mezclar.',
+              _l.restartBody(placed, _moves),
               textAlign: TextAlign.center,
               style: TextStyle(
                   color: Colors.white.withAlpha(140), fontSize: 13)),
@@ -688,7 +689,7 @@ class _GameScreenState extends State<GameScreen>
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                       side: const BorderSide(color: _kBorder))),
-                child: const Text('Cancelar', style: TextStyle(
+                child: Text(_l.cancelBtn, style: const TextStyle(
                     color: Colors.white60, fontWeight: FontWeight.w700)))),
               const SizedBox(width: 10),
               Expanded(child: ElevatedButton(
@@ -698,7 +699,7 @@ class _GameScreenState extends State<GameScreen>
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12))),
-                child: const Text('Reiniciar', style: TextStyle(
+                child: Text(_l.restartBtn, style: const TextStyle(
                     color: Colors.white, fontWeight: FontWeight.w800)))),
             ]),
           ]))));
@@ -720,16 +721,21 @@ class _GameScreenState extends State<GameScreen>
     });
     _advanceQueue();
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('🔄 Nivel reiniciado'),
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(_l.levelRestarted),
       backgroundColor: _kBgCard,
       behavior: SnackBarBehavior.floating,
-      duration: Duration(seconds: 2)));
+      duration: const Duration(seconds: 2)));
   }
 
   // ── BUILD ─────────────────────────────────────────────────────────────────
+  /// Textos en el idioma elegido (build se suscribe con watch).
+  AppLocalizations get _l => context.read<LanguageProvider>().loc;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    context.watch<LanguageProvider>();
+    return Scaffold(
     backgroundColor: _kBgDeep,
     appBar: AppBar(
       backgroundColor: _kBgCard,
@@ -739,12 +745,12 @@ class _GameScreenState extends State<GameScreen>
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: _kBorder)),
       title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Nivel ${widget.level}',
+        Text(_l.levelN(widget.level),
             style: const TextStyle(
                 fontWeight: FontWeight.bold, fontSize: 16)),
         Text(
-          '$_rows×$_cols · ${_rows * _cols} piezas'
-          ' · ${PuzzleEngine.getDifficultyName(widget.level)}',
+          '${_l.piecesInfo(_rows, _cols, _rows * _cols)}'
+          ' · ${_l.difficultyName(widget.level)}',
           style: const TextStyle(fontSize: 11, color: Colors.white54)),
       ]),
       actions: [
@@ -760,11 +766,11 @@ class _GameScreenState extends State<GameScreen>
                   color: Colors.redAccent.withAlpha(25),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.redAccent.withAlpha(110))),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.restart_alt_rounded,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.restart_alt_rounded,
                       color: Colors.redAccent, size: 18),
-                  SizedBox(width: 5),
-                  Text('Reiniciar', style: TextStyle(
+                  const SizedBox(width: 5),
+                  Text(_l.restartBtn, style: const TextStyle(
                       color: Colors.redAccent,
                       fontSize: 13, fontWeight: FontWeight.bold)),
                 ]))))),
@@ -778,15 +784,16 @@ class _GameScreenState extends State<GameScreen>
               : _buildGame()),
     ]),
   );
+  }
 
   Widget _buildLoading() => Center(child: Column(
-    mainAxisSize: MainAxisSize.min, children: const [
-      CircularProgressIndicator(color: _kAccent),
-      SizedBox(height: 14),
-      Text('Cargando imagen...', style: TextStyle(color: Colors.white60)),
-      SizedBox(height: 6),
-      Text('Puede tardar unos segundos',
-          style: TextStyle(color: Colors.white38, fontSize: 12)),
+    mainAxisSize: MainAxisSize.min, children: [
+      const CircularProgressIndicator(color: _kAccent),
+      const SizedBox(height: 14),
+      Text(_l.loadingImage, style: const TextStyle(color: Colors.white60)),
+      const SizedBox(height: 6),
+      Text(_l.mayTakeSeconds,
+          style: const TextStyle(color: Colors.white38, fontSize: 12)),
     ]));
 
   Widget _buildPrompt() {
@@ -814,13 +821,13 @@ class _GameScreenState extends State<GameScreen>
             size: 48,
             color: hasError ? Colors.redAccent : _kAccent)),
         const SizedBox(height: 20),
-        Text('Nivel ${widget.level}',
+        Text(_l.levelN(widget.level),
             style: const TextStyle(color: Colors.white,
                 fontSize: 28, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         Text(
-          '${PuzzleEngine.getDifficultyName(widget.level)}'
-          ' · $r×$c · ${r * c} piezas',
+          '${_l.difficultyName(widget.level)}'
+          ' · ${_l.piecesInfo(r, c, r * c)}',
           style: const TextStyle(color: Colors.white54, fontSize: 13)),
 
         if (hasError) ...[
@@ -865,10 +872,10 @@ class _GameScreenState extends State<GameScreen>
               color: Colors.white),
             label: Text(
               hasError
-                  ? 'Reintentar'
+                  ? _l.retryBtn
                   : widget.category == GameCategory.gallery
-                      ? 'Elegir foto de la galería'
-                      : 'Cargar imagen',
+                      ? _l.pickFromGallery
+                      : _l.loadImageBtn,
               style: const TextStyle(color: Colors.white,
                   fontWeight: FontWeight.bold, fontSize: 15)),
             style: ElevatedButton.styleFrom(
@@ -914,7 +921,7 @@ class _GameScreenState extends State<GameScreen>
                     child: Image.memory(_squareJpeg!, fit: BoxFit.cover)),
                 )),
               const SizedBox(width: 8),
-              Text('Movimientos: $_moves',
+              Text(_l.movesN(_moves),
                   style: const TextStyle(color: Colors.white60, fontSize: 12)),
               const Spacer(),
 
@@ -1054,13 +1061,13 @@ class _GameScreenState extends State<GameScreen>
     final placed = _board.where((b) => b != null).length;
     final total  = _rows * _cols;
     if (placed == total) {
-      return const Text('✅ ¡Completo!',
-          style: TextStyle(color: Colors.greenAccent,
+      return Text(_l.completeBang,
+          style: const TextStyle(color: Colors.greenAccent,
               fontSize: 12, fontWeight: FontWeight.bold));
     }
     final pending = _queue.length +
         (_activePieceIdx != null && !_activeIsFromBoard ? 1 : 0);
-    return Text('$placed/$total · quedan $pending',
+    return Text(_l.placedLeft(placed, total, pending),
         style: const TextStyle(color: Colors.white54, fontSize: 12));
   }
 
@@ -1100,7 +1107,7 @@ class _GameScreenState extends State<GameScreen>
                     color: _activeIsFromBoard ? _kYellow : _kAccent),
                   const SizedBox(width: 5),
                   Text(
-                    _activeIsFromBoard ? 'Recolocando' : 'Pieza actual',
+                    _activeIsFromBoard ? _l.repositioning : _l.currentPiece,
                     style: TextStyle(
                         color: _activeIsFromBoard ? _kYellow : Colors.white70,
                         fontSize: 12, fontWeight: FontWeight.bold)),
@@ -1108,8 +1115,8 @@ class _GameScreenState extends State<GameScreen>
                 const SizedBox(height: 4),
                 Text(
                   _activeIsFromBoard
-                      ? 'Toca una celda del tablero'
-                      : 'Quedan ${_queue.length} en cola',
+                      ? _l.tapBoardCell
+                      : _l.inQueue(_queue.length),
                   style: const TextStyle(color: Colors.white38, fontSize: 11)),
                 if (_activeIsFromBoard) ...[
                   const SizedBox(height: 8),
@@ -1121,26 +1128,29 @@ class _GameScreenState extends State<GameScreen>
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: _kBorder)),
-                      child: const Text('Cancelar',
-                          style: TextStyle(color: Colors.white54, fontSize: 11)))),
+                      child: Text(_l.cancelBtn,
+                          style: const TextStyle(
+                              color: Colors.white54, fontSize: 11)))),
                 ],
               ])
             : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (_queue.isNotEmpty) ...[
-                  const Text('👆 Pulsa para coger',
-                      style: TextStyle(color: _kAccent,
+                  Text(_l.tapToTake,
+                      style: const TextStyle(color: _kAccent,
                           fontSize: 12, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
-                  Text('la siguiente pieza  (${_queue.length} restantes)',
+                  Text(_l.nextPieceLeft(_queue.length),
                       style: const TextStyle(color: Colors.white38, fontSize: 11)),
                 ] else ...[
-                  const Text('Sin piezas en cola',
-                      style: TextStyle(color: Colors.white24, fontSize: 11)),
+                  Text(_l.noPiecesQueue,
+                      style: const TextStyle(
+                          color: Colors.white24, fontSize: 11)),
                   const SizedBox(height: 4),
-                  const Text('Toca una pieza del tablero\npara moverla',
-                      style: TextStyle(color: Colors.white24, fontSize: 10)),
+                  Text(_l.tapPieceToMove,
+                      style: const TextStyle(
+                          color: Colors.white24, fontSize: 10)),
                 ],
               ]),
         )),
@@ -1189,18 +1199,18 @@ class _GameScreenState extends State<GameScreen>
                 borderRadius: BorderRadius.circular(14),
                 color: _kAccent.withAlpha(20),
                 border: Border.all(color: _kAccent.withAlpha(120), width: 2)),
-              child: const Column(
+              child: Column(
                 mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.add_rounded, color: _kAccent, size: 30),
-                SizedBox(height: 2),
-                Text('Siguiente', style: TextStyle(
+                const Icon(Icons.add_rounded, color: _kAccent, size: 30),
+                const SizedBox(height: 2),
+                Text(_l.nextWord, style: const TextStyle(
                     color: _kAccent, fontSize: 10, fontWeight: FontWeight.bold)),
               ]))),
 
         Expanded(child: _queue.isNotEmpty && !_activeIsFromBoard
           ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              const Text('Siguiente',
-                  style: TextStyle(color: Colors.white24, fontSize: 10)),
+              Text(_l.nextWord,
+                  style: const TextStyle(color: Colors.white24, fontSize: 10)),
               const SizedBox(height: 4),
               Opacity(opacity: 0.45, child: SizedBox(
                 width: 46, height: 46,
@@ -1224,8 +1234,9 @@ class _GameScreenState extends State<GameScreen>
 
   void _showFullImage() {
     if (_squareJpeg == null) return;
-    final levelName =
+    final rawName =
         CategoryPhotos.getLevelName(widget.category, widget.level);
+    final levelName = rawName == null ? null : _l.animalName(rawName);
     showDialog(
       context: context, barrierColor: Colors.black87,
       builder: (_) => Dialog(
@@ -1311,8 +1322,10 @@ class _SolvedDialogState extends State<_SolvedDialog>
 
   @override
   Widget build(BuildContext context) {
-    final levelName     =
+    final loc           = context.watch<LanguageProvider>().loc;
+    final rawName       =
         CategoryPhotos.getLevelName(widget.category, widget.level);
+    final levelName     = rawName == null ? null : loc.animalName(rawName);
     final hasNamedPhoto = levelName != null && widget.imageBytes != null;
     final m             = widget.rows * widget.cols;
 
@@ -1337,10 +1350,10 @@ class _SolvedDialogState extends State<_SolvedDialog>
                       : widget.starsEarned >= 3 ? '🎉' : '✅',
                   style: const TextStyle(fontSize: 36)))),
             const SizedBox(width: 10),
-            const Text('¡NIVEL COMPLETADO!',
-                style: TextStyle(color: Colors.white,
+            Flexible(child: Text(loc.levelCompletedTitle,
+                style: const TextStyle(color: Colors.white,
                     fontWeight: FontWeight.bold,
-                    fontSize: 15, letterSpacing: 0.8)),
+                    fontSize: 15, letterSpacing: 0.8))),
           ]),
           const SizedBox(height: 10),
 
@@ -1360,7 +1373,7 @@ class _SolvedDialogState extends State<_SolvedDialog>
                           size: 34))));
               })),
           const SizedBox(height: 4),
-          Text(PuzzleEngine.starsLabel(widget.starsEarned),
+          Text(loc.starsLabel(widget.starsEarned),
               style: TextStyle(
                   color: widget.starsEarned == 5 ? _kYellow
                       : widget.starsEarned >= 3 ? Colors.greenAccent
@@ -1406,13 +1419,13 @@ class _SolvedDialogState extends State<_SolvedDialog>
             child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-              _stat('Tablero', '${widget.rows}×${widget.cols}', _kAccent),
+              _stat(loc.boardWord, '${widget.rows}×${widget.cols}', _kAccent),
               _divider(),
-              _stat('Movs.', '${widget.moves}',
+              _stat(loc.movesShort, '${widget.moves}',
                   widget.starsEarned >= 4 ? _kYellow : Colors.white70),
               _divider(),
-              _stat('Dificultad',
-                  PuzzleEngine.getDifficultyName(widget.level),
+              _stat(loc.difficultyWord,
+                  loc.difficultyName(widget.level),
                   Colors.purpleAccent),
             ])),
           const SizedBox(height: 6),
@@ -1432,7 +1445,7 @@ class _SolvedDialogState extends State<_SolvedDialog>
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: _kYellow.withAlpha(60))),
               child: Column(children: [
-                const Text('RECOMPENSAS', style: TextStyle(
+                Text(loc.rewardsTitle, style: const TextStyle(
                     color: _kYellow, fontSize: 10,
                     fontWeight: FontWeight.bold, letterSpacing: 1.5)),
                 const SizedBox(height: 8),
@@ -1441,7 +1454,7 @@ class _SolvedDialogState extends State<_SolvedDialog>
                   if (widget.reward.coins > 0)
                     _rewardChip('🪙', '+${widget.reward.coins}', _kYellow),
                   if (widget.reward.levelUps > 0)
-                    _rewardChip('🔍', '+${widget.reward.levelUps} lupa${widget.reward.levelUps == 1 ? '' : 's'}', _kChatBlue),
+                    _rewardChip('🔍', loc.magnifiersWon(widget.reward.levelUps), _kChatBlue),
                 ]),
               ])),
           ],
@@ -1462,7 +1475,7 @@ class _SolvedDialogState extends State<_SolvedDialog>
                   onPressed: widget.onNext,
                   icon: const Icon(Icons.arrow_forward_rounded,
                       color: Colors.white, size: 20),
-                  label: Text('Siguiente nivel (${widget.level + 1})',
+                  label: Text(loc.nextLevelN(widget.level + 1),
                       style: const TextStyle(color: Colors.white,
                           fontWeight: FontWeight.w900, fontSize: 15)),
                   style: ElevatedButton.styleFrom(
@@ -1483,7 +1496,8 @@ class _SolvedDialogState extends State<_SolvedDialog>
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(vertical: 11)),
-              child: const Text('Mapa', style: TextStyle(fontSize: 13)))),
+              child: Text(loc.mapBtn,
+                  style: const TextStyle(fontSize: 13)))),
             const SizedBox(width: 8),
             Expanded(child: DecoratedBox(
               decoration: BoxDecoration(
@@ -1497,8 +1511,8 @@ class _SolvedDialogState extends State<_SolvedDialog>
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                   padding: const EdgeInsets.symmetric(vertical: 11)),
-                child: const Text('Mejorar',
-                    style: TextStyle(color: Colors.white,
+                child: Text(loc.improveBtn,
+                    style: const TextStyle(color: Colors.white,
                         fontWeight: FontWeight.bold, fontSize: 13))))),
           ]),
         ]),

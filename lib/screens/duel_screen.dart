@@ -8,6 +8,7 @@ import '../data/world_data.dart';
 import '../screens/trivia_screen.dart';
 import '../services/duel_service.dart';
 import '../services/language_provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../widgets/geo_ui.dart';
 
 // ── Paleta GeoMemory ──────────────────────────────────────────────────────────
@@ -413,7 +414,8 @@ class _DuelScreenState extends State<DuelScreen> with TickerProviderStateMixin {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: List.generate(4, (i) {
-          final label      = WorldData.country(opts[i]);
+          final label      = context.read<LanguageProvider>().loc
+              .countryL(WorldData.country(opts[i]));
           final isMine     = _myAnswerIdx == i;
           final isOpponent = _opAnswerIdx == i;
           final isCorrect  = i == correctOpt;

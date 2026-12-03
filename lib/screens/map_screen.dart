@@ -1,7 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/game_category.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations.dart';
+import '../services/app_localizations_extra.dart';
 import '../services/auth_service.dart';
+import '../services/language_provider.dart';
 import 'friends_screen.dart';
 import 'game_screen.dart';
 import 'rankings_screen.dart';
@@ -119,10 +123,10 @@ class _MapScreenState extends State<MapScreen>
   void _showLocked() {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: const Row(children: [
-        Icon(Icons.lock_rounded, color: Colors.white70, size: 18),
-        SizedBox(width: 10),
-        Text('Completa el nivel anterior primero'),
+      content: Row(children: [
+        const Icon(Icons.lock_rounded, color: Colors.white70, size: 18),
+        const SizedBox(width: 10),
+        Expanded(child: Text(_l.lockedLevel.replaceFirst('🔒 ', ''))),
       ]),
       backgroundColor: _kBgCard,
       behavior: SnackBarBehavior.floating,
@@ -132,8 +136,12 @@ class _MapScreenState extends State<MapScreen>
   }
 
   // ── Build ────────────────────────────────────────────────────────────────
+  /// Textos en el idioma elegido (build se suscribe con watch).
+  AppLocalizations get _l => context.read<LanguageProvider>().loc;
+
   @override
   Widget build(BuildContext context) {
+    context.watch<LanguageProvider>();
     return Scaffold(
       backgroundColor: _kBgDeep,
       body: Stack(children: [
@@ -151,7 +159,7 @@ class _MapScreenState extends State<MapScreen>
           child: CircularProgressIndicator(
               color: _pal.accent, strokeWidth: 3.5)),
       const SizedBox(height: 16),
-      Text('Cargando mapa...',
+      Text(_l.loadingMap,
           style: TextStyle(color: _pal.accentLight,
               fontSize: 14, fontWeight: FontWeight.bold)),
     ])));
@@ -257,12 +265,12 @@ class _MapScreenState extends State<MapScreen>
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('REGIÓN ${s + 1} · NIVELES $first–$last',
+                Text(_l.regionLevels(s + 1, first, last),
                     style: TextStyle(color: sec.color.withAlpha(200),
                         fontSize: 9, fontWeight: FontWeight.w900,
                         letterSpacing: 1.2)),
                 const SizedBox(height: 3),
-                Text(sec.name,
+                Text(_l.sectionName(sec.name),
                     style: const TextStyle(color: Colors.white,
                         fontSize: 15, fontWeight: FontWeight.w800),
                     overflow: TextOverflow.ellipsis),
@@ -308,7 +316,8 @@ class _MapScreenState extends State<MapScreen>
     final boss     = level % _kPerSect == 0;
     final size     = current ? 72.0 : boss ? 64.0 : 54.0;
     final p        = _levelPos(level, w);
-    final name     = CategoryPhotos.getLevelName(widget.category, level);
+    final rawName  = CategoryPhotos.getLevelName(widget.category, level);
+    final name     = rawName == null ? null : _l.animalName(rawName);
     const boxW     = 130.0;
     const topArea  = 24.0;
 
@@ -470,7 +479,7 @@ class _MapScreenState extends State<MapScreen>
         borderRadius: BorderRadius.circular(10),
         boxShadow: [BoxShadow(
             color: _pal.accent.withAlpha(120), blurRadius: 10)]),
-      child: Text('¡JUEGA AQUÍ!', style: TextStyle(
+      child: Text(_l.playHere, style: TextStyle(
           color: _pal.accentDark, fontSize: 9,
           fontWeight: FontWeight.w900, letterSpacing: 0.8)))));
 
@@ -504,12 +513,12 @@ class _MapScreenState extends State<MapScreen>
                   Expanded(child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.category.displayName,
+                      Text(widget.category.label(_l),
                           style: const TextStyle(color: Colors.white,
                               fontSize: 18, fontWeight: FontWeight.w900)),
                       Text(_allDone
-                              ? '¡Mapa completado!'
-                              : 'Nivel $_currentLevel de $_kTotal',
+                              ? _l.mapCompleted
+                              : _l.levelOf(_currentLevel, _kTotal),
                           style: TextStyle(color: _pal.accentLight,
                               fontSize: 11, fontWeight: FontWeight.bold)),
                     ])),
@@ -536,10 +545,10 @@ class _MapScreenState extends State<MapScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          const Text('Progreso', style: TextStyle(
+                          Text(_l.progressWord, style: const TextStyle(
                               color: Colors.white54, fontSize: 11)),
                           const Spacer(),
-                          Text('$doneLevels/$_kTotal niveles',
+                          Text(_l.levelsProgress(doneLevels, _kTotal),
                               style: const TextStyle(color: Colors.white70,
                                   fontSize: 11, fontWeight: FontWeight.bold)),
                         ]),
@@ -611,8 +620,8 @@ class _MapScreenState extends State<MapScreen>
                     color: Colors.white, size: 24),
                 const SizedBox(width: 6),
                 Text(_allDone
-                        ? 'Repetir nivel $_currentLevel'
-                        : 'Jugar nivel $_currentLevel',
+                        ? _l.replayLevel(_currentLevel)
+                        : _l.playLevel(_currentLevel),
                     style: const TextStyle(color: Colors.white,
                         fontSize: 16, fontWeight: FontWeight.w900)),
               ]))),

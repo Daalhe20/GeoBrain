@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/world_market_data.dart';
 import '../services/auth_service.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations_extra.dart';
+import '../services/language_provider.dart';
 import '../services/quiz_factory.dart';
 import '../widgets/game_widgets.dart';
 import '../widgets/geo_ui.dart';
@@ -69,22 +72,23 @@ class _OrderScreenState extends State<OrderScreen> {
     if (isNew) _record = _streak;
     if (!mounted) return;
     final sorted = _sorted;
+    final loc = context.read<LanguageProvider>().loc;
     final again = await showGameOver(context,
       emoji: '🔢',
-      title: 'Censo',
+      title: loc.modeCensus,
       score: '$_streak',
-      subtitle: _streak == 1 ? 'ronda perfecta' : 'rondas perfectas',
+      subtitle: _streak == 1 ? loc.perfectRound : loc.perfectRounds,
       accent: _accent, record: _record, newRecord: isNew,
       stats: [
-        ('🔥', '$_streak', 'rondas'),
-        ('🌍', '${_items.length}', 'países/ronda'),
+        ('🔥', '$_streak', loc.statRounds),
+        ('🌍', '${_items.length}', loc.statPerRound),
       ],
       extra: Column(children: [
-        Text('El orden correcto era:', style: TextStyle(
+        Text(loc.correctOrderWas, style: TextStyle(
             color: Colors.white.withAlpha(140), fontSize: 12)),
         const SizedBox(height: 6),
         for (int i = 0; i < sorted.length; i++)
-          Text('${i + 1}. ${sorted[i].flag} ${sorted[i].name} · '
+          Text('${i + 1}. ${sorted[i].flag} ${loc.countryL(sorted[i].name)} · '
               '${sorted[i].populationFormatted}',
               style: const TextStyle(color: Colors.white,
                   fontSize: 13, fontWeight: FontWeight.w700)),
@@ -105,6 +109,7 @@ class _OrderScreenState extends State<OrderScreen> {
   @override
   Widget build(BuildContext context) {
     final sorted = _checked ? _sorted : const <WMCountry>[];
+    final loc = context.watch<LanguageProvider>().loc;
 
     return Scaffold(
       backgroundColor: Geo.bgDeep,
@@ -112,8 +117,8 @@ class _OrderScreenState extends State<OrderScreen> {
         accent: _accent,
         child: SafeArea(child: Column(children: [
           GeoHeader(
-            title: 'Censo',
-            subtitle: 'Récord: $_record',
+            title: loc.modeCensus,
+            subtitle: loc.recordValue(_record),
             emoji: '🔢', accent: _accent,
             actions: [GeoChip.emoji('🔥', '$_streak', _accent)]),
           Expanded(child: Center(child: ConstrainedBox(
@@ -128,19 +133,18 @@ class _OrderScreenState extends State<OrderScreen> {
                     const Text('👥', style: TextStyle(fontSize: 28)),
                     const SizedBox(width: 12),
                     Expanded(child: Text(
-                      'Ordena de MÁS a MENOS habitantes.\n'
-                      'Arrastra los países para moverlos.',
+                      loc.censusInstructions,
                       style: TextStyle(color: Colors.white.withAlpha(200),
                           fontSize: 13, height: 1.35,
                           fontWeight: FontWeight.w600))),
-                    GeoChip.emoji('🌍', '$_size países', Colors.white60),
+                    GeoChip.emoji('🌍', loc.nCountries(_size), Colors.white60),
                   ])),
                 const SizedBox(height: 14),
                 Row(children: [
                   const Icon(Icons.arrow_upward_rounded,
                       color: Colors.white38, size: 16),
                   const SizedBox(width: 4),
-                  Text('Más habitantes', style: TextStyle(
+                  Text(loc.moreInhabitants, style: TextStyle(
                       color: Colors.white.withAlpha(110), fontSize: 11)),
                 ]),
                 const SizedBox(height: 6),
@@ -171,22 +175,22 @@ class _OrderScreenState extends State<OrderScreen> {
                   const Icon(Icons.arrow_downward_rounded,
                       color: Colors.white38, size: 16),
                   const SizedBox(width: 4),
-                  Text('Menos habitantes', style: TextStyle(
+                  Text(loc.fewerInhabitants, style: TextStyle(
                       color: Colors.white.withAlpha(110), fontSize: 11)),
                 ]),
                 const SizedBox(height: 14),
                 if (!_checked)
-                  GeoButton(label: 'Comprobar', icon: Icons.check_rounded,
+                  GeoButton(label: loc.checkBtn, icon: Icons.check_rounded,
                       colors: const [Color(0xFFFFB74D), _accent,
                           Color(0xFFE65100)],
                       onPressed: _check)
                 else if (_ok)
-                  GeoButton(label: '¡Perfecto! Siguiente ronda',
+                  GeoButton(label: loc.perfectNextRound,
                       icon: Icons.arrow_forward_rounded,
                       colors: const [Color(0xFF66BB6A), Color(0xFF2E7D32)],
                       onPressed: _next)
                 else
-                  GeoButton(label: 'Ver resultado',
+                  GeoButton(label: loc.seeResult,
                       icon: Icons.flag_rounded,
                       colors: const [Color(0xFFEF5350), Color(0xFFB71C1C)],
                       onPressed: _gameOver),
@@ -234,7 +238,8 @@ class _CountryRow extends StatelessWidget {
         const SizedBox(width: 12),
         Text(country.flag, style: const TextStyle(fontSize: 30)),
         const SizedBox(width: 10),
-        Expanded(child: Text(country.name,
+        Expanded(child: Text(
+            context.watch<LanguageProvider>().loc.countryL(country.name),
             maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Colors.white, fontSize: 16,
                 fontWeight: FontWeight.w800))),

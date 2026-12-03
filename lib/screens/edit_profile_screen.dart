@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/game_category.dart';
 import '../services/auth_service.dart';
 import '../services/language_provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../widgets/geo_ui.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -79,7 +80,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       backgroundColor: Geo.bgDeep,
       body: GeoBackground(
         child: SafeArea(child: Column(children: [
-          GeoHeader(title: loc.editProfile, subtitle: 'Tu pasaporte de explorador',
+          GeoHeader(title: loc.editProfile, subtitle: loc.profileSub,
               emoji: '🪪'),
           Expanded(child: Center(child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
@@ -148,7 +149,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 22),
 
                 // ── Estadísticas ──────────────────────────────────────────
-                const GeoSectionTitle('Tus estadísticas'),
+                GeoSectionTitle(loc.yourStats),
                 StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                   stream: _auth.userStream(),
                   builder: (ctx, snap) {
@@ -157,7 +158,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     final stars = GameCategory.values
                         .fold<int>(0, (s, c) => s + n(c.totalKey));
                     final stats = [
-                      ('⭐', 'Estrellas puzzle', '$stars', Geo.yellow),
+                      ('⭐', loc.statPuzzleStars, '$stars', Geo.yellow),
                       ('🚩', loc.menuFlags, '${n('flagsRecord')}',
                           const Color(0xFFFF6B35)),
                       ('🏛️', loc.menuCapitals, '${n('capitalsRecord')}',
@@ -166,26 +167,26 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           Geo.purple),
                       ('📊', loc.menuWorldMarket, '${n('worldMarketRecord')}',
                           Geo.accentL),
-                      ('🪞', 'Espejo', '${n(RecordKeys.reverseFlags)}',
+                      ('🪞', loc.modeMirror, '${n(RecordKeys.reverseFlags)}',
                           const Color(0xFFE91E63)),
-                      ('🕵️', 'Cazabulos', '${n(RecordKeys.trueFalse)}',
+                      ('🕵️', loc.modeFakeHunter, '${n(RecordKeys.trueFalse)}',
                           const Color(0xFF26A69A)),
-                      ('🔢', 'Censo', '${n(RecordKeys.order)}',
+                      ('🔢', loc.modeCensus, '${n(RecordKeys.order)}',
                           const Color(0xFFFF9800)),
-                      ('🧭', 'Fronteras', '${n(RecordKeys.neighbors)}',
+                      ('🧭', loc.modeBorders, '${n(RecordKeys.neighbors)}',
                           const Color(0xFF8D6E63)),
-                      ('🛂', 'Pasaporte', '${n(RecordKeys.currencyLang)}',
+                      ('🛂', loc.modePassport, '${n(RecordKeys.currencyLang)}',
                           const Color(0xFFFFB300)),
-                      ('🗾', 'Siluetas', '${n(RecordKeys.silhouettes)}',
+                      ('🗾', loc.modeSilhouettes, '${n(RecordKeys.silhouettes)}',
                           const Color(0xFF26C6DA)),
-                      ('🗺️', 'Atlas mundial',
+                      ('🗺️', loc.statAtlasWorld,
                           '${n(RecordKeys.nameRegion('mundo'))}',
                           const Color(0xFF5C6BC0)),
-                      ('🔥', 'Racha diaria', '${n('dailyStreak')}',
+                      ('🔥', loc.statDailyStreak, '${n('dailyStreak')}',
                           const Color(0xFF7C4DFF)),
-                      ('🎯', 'Mejor reto', '${n('dailyBest')}',
+                      ('🎯', loc.statBestDaily, '${n('dailyBest')}',
                           const Color(0xFF7C4DFF)),
-                      ('🔍', 'Lupas', '${n('magnifiers')}', Geo.accentL),
+                      ('🔍', loc.statMagnifiers, '${n('magnifiers')}', Geo.accentL),
                     ];
                     return LayoutBuilder(builder: (ctx, box) {
                       final w = (box.maxWidth - 20) / 3;
@@ -200,7 +201,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     });
                   }),
                 const SizedBox(height: 8),
-                Text('Cada récord es tu mejor partida en ese modo.',
+                Text(loc.recordsNote,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white.withAlpha(80),
                         fontSize: 11)),

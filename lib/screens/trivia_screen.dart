@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../data/world_data.dart';
 import '../services/auth_service.dart';
 import '../services/language_provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../services/app_localizations.dart';
 import '../widgets/geo_ui.dart';
 
@@ -261,7 +262,7 @@ class _TriviaScreenState extends State<TriviaScreen> {
                   icon: '📚',
                   title: loc.triviaCampaign,
                   subtitle: loc.triviaCampaignSub,
-                  tags: const ['Sin tiempo', 'Todos los países', 'Pistas gratis'],
+                  tags: [loc.tagNoTime, loc.tagAllCountries, loc.tagFreeHints],
                   color: const Color(0xFF8B5CF6),
                   onTap: () => _open(TriviaSubMode.campaign))),
                 const SizedBox(height: 14),
@@ -270,9 +271,9 @@ class _TriviaScreenState extends State<TriviaScreen> {
                   title: loc.triviaSurvival,
                   subtitle: loc.triviaSurvivalSub,
                   tags: [
-                    '10 s por pregunta',
-                    'Un fallo y fuera',
-                    if (_record != null && _record! > 0) 'Supera ${_record!}',
+                    loc.tag10s,
+                    loc.tagOneMistake,
+                    if (_record != null && _record! > 0) loc.tagBeat(_record!),
                   ],
                   color: accent,
                   onTap: () => _open(TriviaSubMode.survival))),
@@ -845,7 +846,7 @@ class _TriviaGameState extends State<_TriviaGame> with TickerProviderStateMixin 
                   Text(flag, style: const TextStyle(fontSize: 28)),
                   const SizedBox(width: 10),
                   Text(
-                    loc.countryName(WorldData.country(_correctIdx)),
+                    loc.countryL(WorldData.country(_correctIdx)),
                     style: const TextStyle(color: Colors.white70,
                         fontSize: 14, fontWeight: FontWeight.bold)),
                 ])),
@@ -868,7 +869,7 @@ class _TriviaGameState extends State<_TriviaGame> with TickerProviderStateMixin 
           return ScaleTransition(scale: _optAnim[i],
             child: _OptionTile(
               index: i, letter: letters[i],
-              label: loc.countryName(WorldData.country(_opts[i])),
+              label: loc.countryL(WorldData.country(_opts[i])),
               state: state, accent: _accent,
               onTap: () => _onTap(i), flag: WorldData.flag(_opts[i]),
               showFlag: !_isFlags));

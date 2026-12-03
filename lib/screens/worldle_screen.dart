@@ -3,7 +3,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../data/regions_data.dart';
 import '../data/worldle_data.dart';
+import '../services/app_localizations.dart';
+import '../services/app_localizations_extra.dart';
+import '../services/language_provider.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  WorldleScreen — adivina el país en ≤ 8 intentos con 7 categorías de pistas
@@ -123,12 +128,15 @@ class _WorldleScreenState extends State<WorldleScreen>
       setState(() => _suggestions = []);
       return;
     }
-    final qLower = q.toLowerCase();
+    // Se puede buscar en español o en el idioma de la app
+    final qn = normalizeName(q);
+    String tr(WCountry c) => _l.countryL(c.name);
     setState(() {
       _suggestions = WorldleData.countries
-          .where((c) => c.name.toLowerCase().startsWith(qLower))
+          .where((c) => normalizeName(tr(c)).startsWith(qn) ||
+              normalizeName(c.name).startsWith(qn))
           .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
+        ..sort((a, b) => normalizeName(tr(a)).compareTo(normalizeName(tr(b))));
     });
   }
 
@@ -136,7 +144,7 @@ class _WorldleScreenState extends State<WorldleScreen>
     if (_won || _lost) return;
     if (_guesses.any((g) => g.name == country.name)) {
       _shakeCtrl.forward(from: 0);
-      _snack('Ya intentaste ${country.name}');
+      _snack(_l.alreadyTried(_l.countryL(country.name)));
       return;
     }
     HapticFeedback.mediumImpact();
@@ -221,7 +229,12 @@ class _WorldleScreenState extends State<WorldleScreen>
   //  BUILD
   // ═══════════════════════════════════════════════════════════════════════════
   @override
+  /// Textos en el idioma elegido (build se suscribe con watch).
+  AppLocalizations get _l => context.read<LanguageProvider>().loc;
+
+  @override
   Widget build(BuildContext context) {
+    context.watch<LanguageProvider>();
     return Scaffold(
       backgroundColor: _dark,
       body: Stack(children: [
@@ -290,7 +303,7 @@ class _WorldleScreenState extends State<WorldleScreen>
                 style: TextStyle(color: Colors.white,
                     fontWeight: FontWeight.w900,
                     fontSize: 18, letterSpacing: 2.5))),
-          Text('${_guesses.length}/$_maxGuesses intentos',
+          Text(_l.attemptsOf(_guesses.length, _maxGuesses),
               style: const TextStyle(color: Colors.white38, fontSize: 10,
                   letterSpacing: 0.5)),
         ]),
@@ -344,14 +357,14 @@ class _WorldleScreenState extends State<WorldleScreen>
     ]));
 
   // ── Leyenda de columnas ────────────────────────────────────────────────────
-  static const _cols = [
-    ('🌍', 'Cont.'),
-    ('🎨', 'Bandera'),
-    ('👥', 'Pobla.'),
-    ('🌊', 'Costa'),
-    ('🧭', 'Posición'),
-    ('💰', 'Moneda'),
-    ('🗣️', 'Idioma'),
+  List<(String, String)> get _cols => [
+    ('🌍', _l.colContinent),
+    ('🎨', _l.colFlag),
+    ('👥', _l.colPopulation),
+    ('🌊', _l.colCoast),
+    ('🧭', _l.colPosition),
+    ('💰', _l.colCurrency),
+    ('🗣️', _l.colLanguage),
   ];
 
   Widget _buildLegend() {
@@ -362,10 +375,10 @@ class _WorldleScreenState extends State<WorldleScreen>
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _border)),
       child: Row(children: [
-        const SizedBox(
+        SizedBox(
           width: 88,
-          child: Center(child: Text('PAÍS',
-              style: TextStyle(color: Colors.white30, fontSize: 9,
+          child: Center(child: Text(_l.countryCol,
+              style: const TextStyle(color: Colors.white30, fontSize: 9,
                   fontWeight: FontWeight.bold, letterSpacing: 1.2)))),
         ..._cols.map((c) => Expanded(child: Column(children: [
           Text(c.$1, style: const TextStyle(fontSize: 13)),
@@ -428,7 +441,7 @@ class _WorldleScreenState extends State<WorldleScreen>
             color: Colors.white.withAlpha(4),
             borderRadius: BorderRadius.circular(8)),
           child: Center(child: Text(
-              i == 0 ? 'Escribe un país...' : '',
+              i == 0 ? _l.typeCountry : '',
               style: const TextStyle(color: Colors.white24, fontSize: 10)))),
         ...List.generate(7, (_) => Expanded(child: Center(
           child: Container(
@@ -466,11 +479,11 @@ class _WorldleScreenState extends State<WorldleScreen>
               style: const TextStyle(
                   color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
               cursorColor: _accentL,
-              decoration: const InputDecoration(
-                hintText: 'Escribe un país...',
-                hintStyle: TextStyle(color: Colors.white30, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: _l.typeCountry,
+                hintStyle: const TextStyle(color: Colors.white30, fontSize: 14),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(vertical: 16)),
+                contentPadding: const EdgeInsets.symmetric(vertical: 16)),
               onChanged: _onInput,
               textCapitalization: TextCapitalization.words,
             )),
@@ -521,10 +534,11 @@ class _WorldleScreenState extends State<WorldleScreen>
                       Expanded(child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(c.name, style: TextStyle(
+                          Text(_l.countryL(c.name), style: TextStyle(
                               color: used ? Colors.white24 : Colors.white,
                               fontSize: 13, fontWeight: FontWeight.w700)),
-                          Text('${c.continentLabel} · ${c.currency}',
+                          Text('${_l.continentName(c.continentLabel)} · '
+                              '${c.currency}',
                               style: TextStyle(
                                   color: used
                                       ? Colors.white12 : Colors.white38,
@@ -546,8 +560,7 @@ class _WorldleScreenState extends State<WorldleScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              '$remaining ${remaining == 1 ? 'intento' : 'intentos'} '
-              'restante${remaining == 1 ? '' : 's'}',
+              _l.attemptsLeftText(remaining),
               style: const TextStyle(
                   color: Colors.white38, fontSize: 11, letterSpacing: 0.3)),
             const SizedBox(width: 14),
@@ -595,7 +608,7 @@ class _WorldleScreenState extends State<WorldleScreen>
         ShaderMask(
           shaderCallback: (r) => const LinearGradient(
               colors: [Colors.greenAccent, Color(0xFF80E27E)]).createShader(r),
-          child: const Text('¡CORRECTO!', style: TextStyle(
+          child: Text(_l.worldleCorrect, style: const TextStyle(
               color: Colors.white, fontSize: 22,
               fontWeight: FontWeight.w900, letterSpacing: 2.5))),
         const SizedBox(height: 8),
@@ -608,18 +621,18 @@ class _WorldleScreenState extends State<WorldleScreen>
             Text(_target.flag, style: const TextStyle(fontSize: 30)),
             const SizedBox(width: 12),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_target.name, style: const TextStyle(
+              Text(_l.countryL(_target.name), style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16, fontWeight: FontWeight.bold)),
-              Text('${_target.continentLabel} · ${_target.currency}',
+              Text('${_l.continentName(_target.continentLabel)} · '
+                  '${_target.currency}',
                   style: const TextStyle(
                       color: Colors.white54, fontSize: 11)),
             ]),
           ])),
         const SizedBox(height: 8),
         Text(
-          'En ${_guesses.length} '
-          'intento${_guesses.length != 1 ? 's' : ''}  •  Racha $_streak 🔥',
+          _l.solvedInText(_guesses.length, _streak),
           style: const TextStyle(color: Colors.white54, fontSize: 12)),
         const SizedBox(height: 18),
         _playAgainBtn(),
@@ -640,12 +653,12 @@ class _WorldleScreenState extends State<WorldleScreen>
     child: Column(children: [
       const Text('😔', style: TextStyle(fontSize: 50)),
       const SizedBox(height: 8),
-      const Text('¡GAME OVER!', style: TextStyle(
+      Text(_l.worldleGameOver, style: const TextStyle(
           color: Colors.redAccent, fontSize: 22,
           fontWeight: FontWeight.w900, letterSpacing: 2.5)),
       const SizedBox(height: 4),
-      const Text('Era este país:',
-          style: TextStyle(color: Colors.white38, fontSize: 12)),
+      Text(_l.worldleItWas,
+          style: const TextStyle(color: Colors.white38, fontSize: 12)),
       const SizedBox(height: 10),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -656,11 +669,11 @@ class _WorldleScreenState extends State<WorldleScreen>
           Text(_target.flag, style: const TextStyle(fontSize: 34)),
           const SizedBox(width: 12),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_target.name, style: const TextStyle(
+            Text(_l.countryL(_target.name), style: const TextStyle(
                 color: Colors.white,
                 fontSize: 17, fontWeight: FontWeight.bold)),
             const SizedBox(height: 2),
-            Text(_target.continentLabel,
+            Text(_l.continentName(_target.continentLabel),
                 style: const TextStyle(
                     color: Colors.white54, fontSize: 11)),
             Text('${_target.currency} · ${_target.language}',
@@ -688,7 +701,7 @@ class _WorldleScreenState extends State<WorldleScreen>
         onPressed: _newGame,
         icon: const Icon(Icons.replay_rounded,
             color: Colors.white, size: 18),
-        label: const Text('Jugar de nuevo', style: TextStyle(
+        label: Text(_l.playAgain, style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w900, fontSize: 15)),
         style: ElevatedButton.styleFrom(
@@ -725,6 +738,7 @@ class _GuessRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = context.watch<LanguageProvider>().loc;
     return Container(
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
@@ -748,7 +762,7 @@ class _GuessRow extends StatelessWidget {
         SizedBox(width: 86, child: Row(children: [
           Text(guess.flag, style: const TextStyle(fontSize: 18)),
           const SizedBox(width: 5),
-          Expanded(child: Text(guess.name,
+          Expanded(child: Text(loc.countryL(guess.name),
               style: TextStyle(
                   color: correct ? Colors.greenAccent : Colors.white,
                   fontSize: 10.5, fontWeight: FontWeight.w700),
@@ -756,18 +770,23 @@ class _GuessRow extends StatelessWidget {
         ])),
         // 7 columnas de pistas
         Expanded(child: _Cell(
-            state: continent, label: guess.continentLabel, icon: '🌍')),
+            state: continent,
+            label: loc.continentName(guess.continentLabel), icon: '🌍')),
         Expanded(child: _ColorCell(
             state: colors, colors: guess.colors)),
         Expanded(child: _PopCell(
             result: population, value: guess.population)),
         Expanded(child: _Cell(
             state: coast,
-            label: guess.hasCoast ? 'Sí' : 'No',
+            label: guess.hasCoast ? loc.yesWord : loc.noWord,
             icon: guess.hasCoast ? '🌊' : '🏜️')),
         Expanded(child: _Cell(
             state: latitude,
-            label: guess.latitudeLabel,
+            label: switch (guess.latitude) {
+              WLatitude.norte  => loc.latNorth,
+              WLatitude.centro => loc.latCenter,
+              WLatitude.sur    => loc.latSouth,
+            },
             icon: guess.latitude == WLatitude.norte ? '⬆️'
                 : guess.latitude == WLatitude.sur   ? '⬇️' : '➡️')),
         Expanded(child: _TextCell(
@@ -948,7 +967,8 @@ class _PopCell extends StatelessWidget {
         const SizedBox(height: 1),
         Text(_label, style: TextStyle(
             color: textColor, fontSize: 8.5, fontWeight: FontWeight.bold)),
-        Text('hab.', style: TextStyle(
+        Text(context.watch<LanguageProvider>().loc.inhabShort,
+            style: TextStyle(
             color: textColor.withAlpha(110), fontSize: 7.5)),
       ]));
   }

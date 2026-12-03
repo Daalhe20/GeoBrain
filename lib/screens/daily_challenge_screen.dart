@@ -3,6 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/auth_service.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations.dart';
+import '../services/app_localizations_extra.dart';
+import '../services/language_provider.dart';
 import '../services/quiz_factory.dart';
 import '../widgets/coin_emoji.dart';
 import '../widgets/game_widgets.dart';
@@ -57,7 +61,7 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
   }
 
   void _start() {
-    _questions = QuizFactory(AuthService.todaySeed).dailySet();
+    _questions = QuizFactory(AuthService.todaySeed, _l).dailySet();
     setState(() {
       _phase = _Phase.playing;
       _index = 0; _score = 0; _correct = 0; _picked = null;
@@ -108,22 +112,22 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
     });
   }
 
-  String get _dateLabel {
-    const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-        'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-    final n = DateTime.now();
-    return '${n.day} de ${months[n.month - 1]}';
-  }
+  /// Textos en el idioma elegido (build se suscribe con watch).
+  AppLocalizations get _l => context.read<LanguageProvider>().loc;
+
+  String get _dateLabel => _l.dayMonth(DateTime.now());
 
   String get _nextIn {
     final now  = DateTime.now();
     final next = DateTime(now.year, now.month, now.day + 1);
     final d    = next.difference(now);
-    return '${d.inHours} h ${d.inMinutes % 60} min';
+    return _l.nextChallengeIn(d.inHours, d.inMinutes % 60);
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) {
+    context.watch<LanguageProvider>();
+    return PopScope(
     canPop: _phase != _Phase.playing,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && _phase == _Phase.playing) _confirmExit();
@@ -134,7 +138,7 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
         accent: _accent,
         child: SafeArea(child: Column(children: [
           GeoHeader(
-            title: 'Reto diario',
+            title: _l.modeDaily,
             subtitle: _dateLabel,
             icon: Icons.event_available_rounded, accent: _accent,
             actions: [
@@ -142,7 +146,7 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
                 GeoChip.emoji('⭐', '$_score', Geo.yellow)
               else if ((_status?.streak ?? 0) > 0)
                 GeoChip.emoji('🔥',
-                    '${_status!.streak} ${_status!.streak == 1 ? 'día' : 'días'}',
+                    _l.daysCount(_status!.streak),
                     const Color(0xFFFF7043)),
             ]),
           Expanded(child: Center(child: ConstrainedBox(
@@ -159,24 +163,23 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
       ),
     ),
   );
+  }
 
   Future<void> _confirmExit() async {
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Geo.bgCard,
-        title: const Text('¿Abandonar el reto?',
-            style: TextStyle(color: Colors.white)),
-        content: const Text(
-            'Solo puedes jugar una vez al día. Si sales ahora, se guardará '
-            'la puntuación que llevas.',
-            style: TextStyle(color: Colors.white70)),
+        title: Text(_l.dailyLeaveTitle,
+            style: const TextStyle(color: Colors.white)),
+        content: Text(_l.dailyLeaveBody,
+            style: const TextStyle(color: Colors.white70)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Seguir jugando')),
+              child: Text(_l.keepPlaying)),
           TextButton(onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Salir',
-                  style: TextStyle(color: Colors.redAccent))),
+              child: Text(_l.exitBtn,
+                  style: const TextStyle(color: Colors.redAccent))),
         ]));
     if (leave == true && mounted) {
       _timer?.cancel();
@@ -202,23 +205,22 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
             child: const Icon(Icons.calendar_month_rounded,
                 color: Colors.white, size: 38)),
           const SizedBox(height: 8),
-          Text('Reto del $_dateLabel', textAlign: TextAlign.center,
+          Text(_l.dailyChallengeOf(_dateLabel), textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 22,
                   fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
-          Text('Las mismas 10 preguntas para todos los jugadores.',
+          Text(_l.dailySameForAll,
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white.withAlpha(150),
                   fontSize: 13)),
           const SizedBox(height: 18),
-          _rule('❓', '10 preguntas variadas: banderas, capitales, '
-              'población, monedas e idiomas'),
-          _rule('⏱️', '15 segundos por pregunta'),
-          _rule('⭐', '100 puntos por acierto + bonus por rapidez'),
-          _rule('🪙', '1 moneda por cada acierto'),
-          _rule('⚠️', 'Solo una partida al día'),
+          _rule('❓', _l.dailyRule1),
+          _rule('⏱️', _l.dailyRule2),
+          _rule('⭐', _l.dailyRule3),
+          _rule('🪙', _l.dailyRule4),
+          _rule('⚠️', _l.dailyRule5),
           const SizedBox(height: 20),
-          GeoButton(label: 'Empezar el reto',
+          GeoButton(label: _l.dailyStartBtn,
               icon: Icons.play_arrow_rounded,
               colors: const [Color(0xFFB388FF), _accent, Color(0xFF4527A0)],
               onPressed: _start),
@@ -229,9 +231,7 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
           const Text('🔥', style: TextStyle(fontSize: 28)),
           const SizedBox(width: 12),
           Expanded(child: Text(
-            'Llevas ${_status!.streak} '
-            '${_status!.streak == 1 ? 'día' : 'días'} seguidos. '
-            '¡No rompas la racha!',
+            _l.dailyKeepStreak(_l.daysCount(_status!.streak)),
             style: const TextStyle(color: Colors.white,
                 fontWeight: FontWeight.w700))),
         ])),
@@ -258,7 +258,7 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
       children: [
         Row(children: [
-          Text('Pregunta ${_index + 1}/10', style: const TextStyle(
+          Text(_l.questionOf(_index + 1, 10), style: const TextStyle(
               color: Colors.white, fontWeight: FontWeight.w900)),
           const Spacer(),
           if (_picked != null)
@@ -312,30 +312,30 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
           child: Column(children: [
             const Text('🎯', style: TextStyle(fontSize: 50)),
             const SizedBox(height: 6),
-            const Text('Reto de hoy completado', style: TextStyle(
+            Text(_l.dailyDone, style: const TextStyle(
                 color: Colors.white, fontSize: 18,
                 fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
             Text('${st.score}', style: const TextStyle(color: _accent,
                 fontSize: 52, fontWeight: FontWeight.w900, height: 1)),
-            Text('puntos · ${st.correct}/10 aciertos', style: TextStyle(
+            Text(_l.pointsAndCorrect(st.correct), style: TextStyle(
                 color: Colors.white.withAlpha(150), fontSize: 13)),
             const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 8,
                 alignment: WrapAlignment.center, children: [
-              GeoChip.emoji('🔥', 'Racha ${st.streak}',
+              GeoChip.emoji('🔥', _l.streakN(st.streak),
                   const Color(0xFFFF7043)),
-              GeoChip.emoji('🏆', 'Mejor ${st.best}', Geo.yellow),
+              GeoChip.emoji('🏆', _l.bestN(st.best), Geo.yellow),
               if (st.coinsEarned > 0)
                 GeoChip(leading: const CoinEmoji(size: 13),
                     label: '+${st.coinsEarned}', color: Geo.yellow),
             ]),
             const SizedBox(height: 14),
-            Text('Nuevo reto en $_nextIn', style: TextStyle(
+            Text(_nextIn, style: TextStyle(
                 color: Colors.white.withAlpha(110), fontSize: 12)),
           ]))),
         const SizedBox(height: 20),
-        const GeoSectionTitle('Ranking de hoy', color: _accent),
+        GeoSectionTitle(_l.todayRanking, color: _accent),
         FutureBuilder<List<Map<String, dynamic>>>(
           future: _ranking,
           builder: (ctx, snap) {
@@ -347,7 +347,7 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
             }
             final list = snap.data!;
             if (list.isEmpty) {
-              return Text('Todavía no ha jugado nadie hoy.',
+              return Text(_l.nobodyToday,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white.withAlpha(120)));
             }
@@ -375,7 +375,7 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
         SizedBox(width: 36, child: Text(medal, style: TextStyle(
             fontSize: pos <= 3 ? 20 : 13, color: Colors.white54,
             fontWeight: FontWeight.w900))),
-        Expanded(child: Text(me ? '$name (tú)' : name,
+        Expanded(child: Text(me ? '$name ${_l.youSuffix}' : name,
             maxLines: 1, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: me ? const Color(0xFFB388FF) : Colors.white,
                 fontWeight: FontWeight.w800))),

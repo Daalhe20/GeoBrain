@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../data/country_directory.dart';
 import '../data/regions_data.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations_extra.dart';
+import '../services/language_provider.dart';
 import '../widgets/geo_ui.dart';
 import '../widgets/silhouette_view.dart';
 
@@ -33,15 +36,23 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
   ];
 
   List<CountryInfo> get _filtered {
+    final loc = context.read<LanguageProvider>().loc;
     final q = normalizeName(_query);
-    return CountryDirectory.all.where((c) {
+    final list = CountryDirectory.all.where((c) {
       if (_continent != null && !c.continents.contains(_continent)) {
         return false;
       }
       if (q.isEmpty) return true;
       return normalizeName(c.name).contains(q) ||
+          normalizeName(loc.countryL(c.name)).contains(q) ||
           normalizeName(c.capital).contains(q);
     }).toList();
+    // Orden alfabético según el idioma elegido
+    if (loc.languageCode != 'es') {
+      list.sort((a, b) => normalizeName(loc.countryL(a.name))
+          .compareTo(normalizeName(loc.countryL(b.name))));
+    }
+    return list;
   }
 
   @override
@@ -53,12 +64,13 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
   @override
   Widget build(BuildContext context) {
     final list = _filtered;
+    final loc  = context.watch<LanguageProvider>().loc;
 
     // Filas con cabeceras de letra
     final rows = <Widget>[];
     String? letter;
     for (int i = 0; i < list.length; i++) {
-      final l = normalizeName(list[i].name)[0].toUpperCase();
+      final l = normalizeName(loc.countryL(list[i].name))[0].toUpperCase();
       if (l != letter) {
         letter = l;
         rows.add(Padding(
@@ -79,8 +91,8 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
         accent: _kAccent,
         child: SafeArea(child: Column(children: [
           GeoHeader(
-            title: 'Cuaderno de bitácora',
-            subtitle: '${CountryDirectory.all.length} países del mundo',
+            title: loc.logbook,
+            subtitle: loc.countriesOfWorld(CountryDirectory.all.length),
             emoji: '📔', accent: const Color(0xFFBCAAA4)),
           // Buscador
           Padding(
@@ -96,7 +108,7 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
                 style: const TextStyle(color: Colors.white, fontSize: 15),
                 cursorColor: Geo.accentL,
                 decoration: InputDecoration(
-                  hintText: 'Busca un país o una capital…',
+                  hintText: loc.searchCountryHint,
                   hintStyle: TextStyle(color: Colors.white.withAlpha(70)),
                   prefixIcon: const Icon(Icons.search_rounded,
                       color: Colors.white54),
@@ -120,13 +132,14 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                _filterChip('🌍 Todos', null, Geo.accentL),
+                _filterChip('🌍 ${loc.filterAll}', null, Geo.accentL),
                 for (final r in _continents)
-                  _filterChip('${r.emoji} ${r.title}', r.title, r.color),
+                  _filterChip('${r.emoji} ${loc.continentName(r.title)}',
+                      r.title, r.color),
               ])),
           const SizedBox(height: 4),
           Expanded(child: list.isEmpty
-              ? Center(child: Text('No hay países con «$_query»',
+              ? Center(child: Text(loc.noCountriesWith(_query),
                   style: TextStyle(color: Colors.white.withAlpha(130))))
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -165,6 +178,7 @@ class _CountryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = _continentColor(info);
+    final loc   = context.watch<LanguageProvider>().loc;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GeoCard(
@@ -176,7 +190,8 @@ class _CountryTile extends StatelessWidget {
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(info.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+              Text(loc.countryL(info.name),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontSize: 15.5,
                       fontWeight: FontWeight.w800)),
               Text('🏛️ ${info.capital}', maxLines: 1,
@@ -241,6 +256,7 @@ class _CountryPagerState extends State<CountryPager> {
     final c     = widget.countries[_index];
     final color = _continentColor(c);
     final total = widget.countries.length;
+    final loc   = context.watch<LanguageProvider>().loc;
 
     return Scaffold(
       backgroundColor: Geo.bgDeep,
@@ -248,8 +264,8 @@ class _CountryPagerState extends State<CountryPager> {
         accent: color, showCompass: false,
         child: SafeArea(child: Column(children: [
           GeoHeader(
-            title: c.name,
-            subtitle: '${_index + 1} de $total · desliza para ver más',
+            title: loc.countryL(c.name),
+            subtitle: loc.pageOf(_index + 1, total),
             emoji: c.flag, accent: color,
             actions: [
               GeoIconButton(
@@ -289,21 +305,29 @@ class _CountryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = _continentColor(info);
+    final loc   = context.watch<LanguageProvider>().loc;
+    final conts = info.continents.map(loc.continentName).join(' / ');
+    String? position;
+    if (info.position != null) {
+      final parts = info.position!.split(' de ');
+      position = parts.length == 2
+          ? loc.positionLabel(parts[0], parts[1]) : info.position;
+    }
     final facts = <(String, String, String)>[
-      ('🏛️', 'Capital', info.capital),
-      ('🌍', 'Continente', info.continentLabel.isEmpty ? '—' : info.continentLabel),
-      if (info.populationText != null)
-        ('👥', 'Población', info.populationText!),
+      ('🏛️', loc.factCapital, info.capital),
+      ('🌍', loc.factContinent, conts.isEmpty ? '—' : conts),
+      if (info.populationK != null)
+        ('👥', loc.factPopulation, loc.populationText(info.populationK!)),
       if (info.populationRank != null)
-        ('📊', 'Puesto mundial', '#${info.populationRank} en habitantes'),
-      if (info.currency != null) ('💰', 'Moneda', info.currency!),
-      if (info.language != null) ('🗣️', 'Idioma principal', info.language!),
+        ('📊', loc.factWorldRank, loc.rankInhabitants(info.populationRank!)),
+      if (info.currency != null) ('💰', loc.factCurrency, info.currency!),
+      if (info.language != null) ('🗣️', loc.factLanguage, info.language!),
       if (info.hasCoast != null)
-        ('🌊', 'Costa', info.hasCoast! ? 'Tiene salida al mar'
-                                      : 'Sin salida al mar'),
-      if (info.position != null) ('🧭', 'Situación', info.position!),
-      ('🤝', 'Países vecinos',
-          info.neighbors.isEmpty ? 'Ninguno por tierra'
+        ('🌊', loc.factCoast,
+            info.hasCoast! ? loc.hasCoastYes : loc.hasCoastNo),
+      if (position != null) ('🧭', loc.factLocation, position),
+      ('🤝', loc.factNeighbors,
+          info.neighbors.isEmpty ? loc.noLandNeighbors
                                  : '${info.neighbors.length}'),
     ];
 
@@ -332,7 +356,7 @@ class _CountryPage extends StatelessWidget {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(info.name, style: const TextStyle(
+                    child: Text(loc.countryL(info.name), style: const TextStyle(
                         color: Colors.white, fontSize: 26,
                         fontWeight: FontWeight.w900))),
                   Text(info.capital, style: TextStyle(
@@ -346,7 +370,7 @@ class _CountryPage extends StatelessWidget {
           const SizedBox(height: 18),
 
           // ── Datos ───────────────────────────────────────────────────────
-          GeoSectionTitle('Ficha', color: color),
+          GeoSectionTitle(loc.sectionProfile, color: color),
           GeoCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Column(children: [
@@ -372,7 +396,7 @@ class _CountryPage extends StatelessWidget {
           // ── Colores de la bandera ───────────────────────────────────────
           if (info.flagColors.isNotEmpty) ...[
             const SizedBox(height: 18),
-            GeoSectionTitle('Colores de la bandera', color: color),
+            GeoSectionTitle(loc.sectionFlagColors, color: color),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final col in info.flagColors)
                 Container(
@@ -389,7 +413,8 @@ class _CountryPage extends StatelessWidget {
                         color: _flagColor(col),
                         border: Border.all(color: Colors.white38))),
                     const SizedBox(width: 6),
-                    Text(col, style: const TextStyle(color: Colors.white70,
+                    Text(loc.flagColorName(col),
+                        style: const TextStyle(color: Colors.white70,
                         fontSize: 12.5, fontWeight: FontWeight.w700)),
                   ])),
             ]),
@@ -398,15 +423,21 @@ class _CountryPage extends StatelessWidget {
           // ── Vecinos ─────────────────────────────────────────────────────
           if (info.neighbors.isNotEmpty) ...[
             const SizedBox(height: 18),
-            GeoSectionTitle('Fronteras · toca para ver', color: color),
+            GeoSectionTitle(loc.sectionBordersTap, color: color),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final n in info.neighbors)
                 GeoChip(
                   leading: Text(CountryDirectory.byName(n)?.flag ?? '🏳️',
                       style: const TextStyle(fontSize: 14)),
-                  label: n, color: Colors.white70,
+                  label: loc.countryL(n), color: Colors.white70,
                   onTap: () => onNeighbor(n)),
             ]),
+          ],
+          if (loc.languageCode != 'es') ...[
+            const SizedBox(height: 18),
+            Text(loc.dataInSpanish, textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white.withAlpha(90),
+                    fontSize: 11, fontStyle: FontStyle.italic)),
           ],
         ]),
     ));

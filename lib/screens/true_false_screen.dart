@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../services/auth_service.dart';
+import '../services/language_provider.dart';
 import '../services/quiz_factory.dart';
 import '../widgets/game_widgets.dart';
 import '../widgets/geo_ui.dart';
@@ -19,7 +22,7 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
   static const _penalty  = 3.0;
 
   final _auth = AuthService();
-  QuizFactory _factory = QuizFactory();
+  late QuizFactory _factory;
   late TFStatement _st;
   Timer? _timer;
   double _timeLeft = _total;
@@ -33,6 +36,7 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
   @override
   void initState() {
     super.initState();
+    _factory = QuizFactory(null, context.read<LanguageProvider>().loc);
     _st = _factory.statement();
     _auth.getRecord(RecordKeys.trueFalse).then((r) {
       if (mounted) setState(() => _record = r);
@@ -47,7 +51,7 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
 
   void _start() {
     setState(() {
-      _factory = QuizFactory();
+      _factory = QuizFactory(null, context.read<LanguageProvider>().loc);
       _st = _factory.statement();
       _timeLeft = _total;
       _score = 0; _answered = 0; _streak = 0;
@@ -88,16 +92,17 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
     if (isNew) _record = _score;
     if (!mounted) return;
     final pct = _answered == 0 ? 0 : (_score * 100 / _answered).round();
+    final loc = context.read<LanguageProvider>().loc;
     final again = await showGameOver(context,
       emoji: '🕵️',
-      title: 'Cazabulos',
+      title: loc.modeFakeHunter,
       score: '$_score',
-      subtitle: 'bulos y verdades detectados',
+      subtitle: loc.fakeHunterResult,
       accent: _accent, record: _record, newRecord: isNew,
       stats: [
-        ('✅', '$_score', 'aciertos'),
-        ('📝', '$_answered', 'respuestas'),
-        ('🎯', '$pct %', 'precisión'),
+        ('✅', '$_score', loc.statCorrect),
+        ('📝', '$_answered', loc.statAnswers),
+        ('🎯', '$pct %', loc.statAccuracy),
       ]);
     if (!mounted) return;
     if (again == true) {
@@ -109,6 +114,7 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final loc   = context.watch<LanguageProvider>().loc;
     final frac  = (_timeLeft / _total).clamp(0.0, 1.0).toDouble();
     final tCol  = frac > 0.5 ? _accent
         : frac > 0.2 ? Geo.yellow : Colors.redAccent;
@@ -119,8 +125,8 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
         accent: _accent,
         child: SafeArea(child: Column(children: [
           GeoHeader(
-            title: 'Cazabulos',
-            subtitle: 'Récord: $_record',
+            title: loc.modeFakeHunter,
+            subtitle: loc.recordValue(_record),
             emoji: '🕵️', accent: _accent,
             actions: [
               if (_streak >= 3) ...[
@@ -138,7 +144,9 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
     );
   }
 
-  Widget _buildIntro() => ListView(
+  Widget _buildIntro() {
+    final loc = context.watch<LanguageProvider>().loc;
+    return ListView(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
     children: [
       GeoCard(
@@ -147,24 +155,25 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
         child: Column(children: [
           const Text('🕵️', style: TextStyle(fontSize: 54)),
           const SizedBox(height: 10),
-          const Text('¿Verdad o bulo?', style: TextStyle(color: Colors.white,
-              fontSize: 24, fontWeight: FontWeight.w900)),
+          Text(loc.fakeHunterIntroTitle, style: const TextStyle(
+              color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900)),
           const SizedBox(height: 10),
           Text(
-            'Tienes 60 segundos. Te iremos dando frases sobre capitales, '
-            'banderas, población, continentes, monedas e idiomas: '
-            'descubre cuáles son bulos.\n\nCada fallo te quita 3 segundos.',
+            loc.fakeHunterIntro,
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white.withAlpha(160),
                 fontSize: 13.5, height: 1.45)),
           const SizedBox(height: 20),
-          GeoButton(label: 'Empezar', icon: Icons.play_arrow_rounded,
+          GeoButton(label: loc.startBtn, icon: Icons.play_arrow_rounded,
               colors: const [Color(0xFF4DB6AC), _accent, Color(0xFF00695C)],
               onPressed: _start),
         ])),
     ]);
+  }
 
-  Widget _buildGame(double frac, Color tCol) => Padding(
+  Widget _buildGame(double frac, Color tCol) {
+    final loc = context.watch<LanguageProvider>().loc;
+    return Padding(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
     child: Column(children: [
       // Barra de tiempo
@@ -212,7 +221,7 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
         child: _lastOk == null
             ? null
             : Text(
-                _lastOk! ? '✓ ¡Correcto!' : '✗ $_lastTruth',
+                _lastOk! ? '✓ ${loc.correctBang}' : '✗ $_lastTruth',
                 textAlign: TextAlign.center,
                 maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -222,14 +231,15 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> {
 
       // Botones
       Row(children: [
-        Expanded(child: _bigButton('FALSO', Icons.close_rounded,
+        Expanded(child: _bigButton(loc.falseBtn, Icons.close_rounded,
             const [Color(0xFFEF5350), Color(0xFFB71C1C)], () => _answer(false))),
         const SizedBox(width: 12),
-        Expanded(child: _bigButton('VERDADERO', Icons.check_rounded,
+        Expanded(child: _bigButton(loc.trueBtn, Icons.check_rounded,
             const [Color(0xFF66BB6A), Color(0xFF1B5E20)], () => _answer(true))),
       ]),
     ]),
   );
+  }
 
   Widget _bigButton(String label, IconData icon, List<Color> colors,
       VoidCallback onTap) => GeoPressable(

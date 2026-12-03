@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/regions_data.dart';
 import '../services/auth_service.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations_extra.dart';
+import '../services/language_provider.dart';
 import '../services/quiz_factory.dart';
 import '../widgets/game_widgets.dart';
 import '../widgets/geo_ui.dart';
@@ -40,15 +43,17 @@ class _NameCountriesScreenState extends State<NameCountriesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final loc = context.watch<LanguageProvider>().loc;
+    return Scaffold(
     backgroundColor: Geo.bgDeep,
     body: GeoBackground(
       accent: _kAccent,
       child: SafeArea(child: Column(children: [
-        const GeoHeader(
-          title: 'Atlas',
-          subtitle: 'Escribe todos los que recuerdes',
-          emoji: '🗺️', accent: Color(0xFF9FA8DA)),
+        GeoHeader(
+          title: loc.modeAtlas,
+          subtitle: loc.modeAtlasSub,
+          emoji: '🗺️', accent: const Color(0xFF9FA8DA)),
         Expanded(child: Center(child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
@@ -60,14 +65,15 @@ class _NameCountriesScreenState extends State<NameCountriesScreen> {
                   const Text('⌨️', style: TextStyle(fontSize: 26)),
                   const SizedBox(width: 12),
                   Expanded(child: Text(
-                    'Escribe nombres de países: en cuanto aciertes uno, se '
-                    'añade solo. Da igual mayúsculas o tildes.',
+                    loc.languageCode == 'es'
+                        ? loc.atlasHowTo
+                        : '${loc.atlasHowTo}\n${loc.atlasNote}',
                     style: TextStyle(color: Colors.white.withAlpha(180),
                         fontSize: 12.5, height: 1.35))),
                 ])),
               const SizedBox(height: 18),
-              const GeoSectionTitle('Elige una región',
-                  color: Color(0xFF9FA8DA)),
+              GeoSectionTitle(loc.chooseRegion,
+                  color: const Color(0xFF9FA8DA)),
               for (int i = 0; i < kNameRegions.length; i++)
                 GeoAppear(index: i, child: Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -81,6 +87,7 @@ class _NameCountriesScreenState extends State<NameCountriesScreen> {
       ])),
     ),
   );
+  }
 }
 
 class _RegionCard extends StatelessWidget {
@@ -94,6 +101,7 @@ class _RegionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = region.countries.length;
     final mins  = (region.seconds / 60).round();
+    final loc   = context.watch<LanguageProvider>().loc;
     return GeoCard(
       accent: region.color,
       onTap: onTap,
@@ -111,10 +119,11 @@ class _RegionCard extends StatelessWidget {
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(region.title, style: const TextStyle(color: Colors.white,
+            Text(loc.continentName(region.title),
+                style: const TextStyle(color: Colors.white,
                 fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 2),
-            Text('$total países · $mins min', style: TextStyle(
+            Text(loc.regionInfo(total, mins), style: TextStyle(
                 color: Colors.white.withAlpha(130), fontSize: 12)),
             const SizedBox(height: 8),
             ClipRRect(
@@ -164,13 +173,17 @@ class _NameGameState extends State<_NameGame> {
   void initState() {
     super.initState();
     final inRegion = _r.countries.toSet();
+    final loc = context.read<LanguageProvider>().loc;
     _lookup = {
+      // Vale escribir en español o en el idioma de la app
+      for (final c in _r.countries) normalizeName(loc.countryL(c)): c,
       for (final c in _r.countries) normalizeName(c): c,
       for (final e in kCountryAliases.entries)
         if (inRegion.contains(e.value)) e.key: e.value,
     };
     _sorted = [..._r.countries]
-      ..sort((a, b) => normalizeName(a).compareTo(normalizeName(b)));
+      ..sort((a, b) => normalizeName(loc.countryL(a))
+          .compareTo(normalizeName(loc.countryL(b))));
     _start();
   }
 
@@ -245,17 +258,20 @@ class _NameGameState extends State<_NameGame> {
     // Dejamos ver un momento los que faltaban (en rojo) antes del diálogo
     await Future.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
+    final loc = context.read<LanguageProvider>().loc;
+    final rName = loc.continentName(_r.title);
     final again = await showGameOver(context,
       emoji: _r.emoji,
-      title: score == total ? '¡${_r.title} completo!' : 'Atlas · ${_r.title}',
+      title: score == total
+          ? loc.regionComplete(rName) : '${loc.modeAtlas} · $rName',
       score: '$score/$total',
-      subtitle: '${(score * 100 / total).round()} % de los países',
+      subtitle: loc.percentOfCountries((score * 100 / total).round()),
       accent: _r.color,
       record: isNew ? score : prev, newRecord: isNew,
       stats: [
-        ('✅', '$score', 'nombrados'),
-        ('❓', '${total - score}', 'faltaron'),
-        ('⏱️', _usedTime, 'tiempo'),
+        ('✅', '$score', loc.statNamed),
+        ('❓', '${total - score}', loc.statMissing),
+        ('⏱️', _usedTime, loc.statTime),
       ]);
     if (!mounted) return;
     if (again == true) {
@@ -281,6 +297,7 @@ class _NameGameState extends State<_NameGame> {
   Widget build(BuildContext context) {
     final total = _r.countries.length;
     final low   = _left <= 30 && !_ended;
+    final loc   = context.watch<LanguageProvider>().loc;
 
     return Scaffold(
       backgroundColor: Geo.bgDeep,
@@ -288,8 +305,8 @@ class _NameGameState extends State<_NameGame> {
         accent: _r.color, showCompass: false,
         child: SafeArea(child: Column(children: [
           GeoHeader(
-            title: _r.title,
-            subtitle: 'Atlas',
+            title: loc.continentName(_r.title),
+            subtitle: loc.modeAtlas,
             emoji: _r.emoji, accent: _r.color,
             actions: [
               GeoChip(
@@ -322,7 +339,7 @@ class _NameGameState extends State<_NameGame> {
                     style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         minimumSize: Size.zero),
-                    child: const Text('Rendirse', style: TextStyle(
+                    child: Text(loc.giveUp, style: const TextStyle(
                         color: Colors.redAccent, fontSize: 12,
                         fontWeight: FontWeight.w800))),
               ]),
@@ -348,7 +365,7 @@ class _NameGameState extends State<_NameGame> {
                         fontSize: 17, fontWeight: FontWeight.w700),
                     cursorColor: _r.color,
                     decoration: InputDecoration(
-                      hintText: 'Escribe un país…',
+                      hintText: loc.typeCountry,
                       hintStyle: TextStyle(
                           color: Colors.white.withAlpha(70)),
                       prefixIcon: Icon(Icons.edit_rounded,
@@ -361,7 +378,7 @@ class _NameGameState extends State<_NameGame> {
                 GeoCard(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    'En rojo, los que te faltaron. Pulsa ← para volver.',
+                    loc.missingInRed,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white.withAlpha(170),
                         fontSize: 12.5))),
@@ -370,7 +387,8 @@ class _NameGameState extends State<_NameGame> {
                 child: _last == null || _ended
                     ? null
                     : Center(child: Text(
-                        '✓ ${QuizFactory.flagOf(_last!)} $_last',
+                        '✓ ${QuizFactory.flagOf(_last!)} '
+                        '${loc.countryL(_last!)}',
                         style: const TextStyle(color: Colors.greenAccent,
                             fontSize: 13, fontWeight: FontWeight.w800)))),
             ])),
@@ -404,7 +422,10 @@ class _NameGameState extends State<_NameGame> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: color.withAlpha(found || missing ? 160 : 50))),
       child: Text(
-        found || missing ? '${QuizFactory.flagOf(c)} $c' : '• • •',
+        found || missing
+            ? '${QuizFactory.flagOf(c)} '
+              '${context.read<LanguageProvider>().loc.countryL(c)}'
+            : '• • •',
         style: TextStyle(
             color: found || missing ? color : Colors.white24,
             fontSize: 12, fontWeight: FontWeight.w700)));

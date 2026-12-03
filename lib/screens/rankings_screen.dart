@@ -5,6 +5,7 @@ import '../models/game_category.dart';
 import '../screens/trivia_screen.dart';
 import '../services/auth_service.dart';
 import '../services/language_provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../widgets/geo_ui.dart';
 
 class RankingsScreen extends StatefulWidget {
@@ -49,20 +50,20 @@ class _RankingsScreenState extends State<RankingsScreen>
   Widget build(BuildContext context) {
     final loc = context.watch<LanguageProvider>().loc;
     final tabs = [
-      ('🎯', 'Reto de hoy'),
+      ('🎯', loc.tabDailyToday),
       ('🌐', loc.globalRanking),
       ('🦁', loc.rankAnimals),
       ('🚩', loc.menuFlags),
       ('🏛️', loc.menuCapitals),
       ('🌍', loc.menuWorldle),
       ('📊', loc.menuWorldMarket),
-      ('🪞', 'Espejo'),
-      ('🕵️', 'Cazabulos'),
-      ('🔢', 'Censo'),
-      ('🧭', 'Fronteras'),
-      ('🛂', 'Pasaporte'),
-      ('🗺️', 'Atlas mundial'),
-      ('🗾', 'Siluetas'),
+      ('🪞', loc.modeMirror),
+      ('🕵️', loc.modeFakeHunter),
+      ('🔢', loc.modeCensus),
+      ('🧭', loc.modeBorders),
+      ('🛂', loc.modePassport),
+      ('🗺️', loc.statAtlasWorld),
+      ('🗾', loc.modeSilhouettes),
     ];
     _RankTab tab(int i, String key, String icon, String unit) => _RankTab(
         future: _futures[i], scoreKey: key, icon: icon, unit: unit,
@@ -76,7 +77,7 @@ class _RankingsScreenState extends State<RankingsScreen>
         child: SafeArea(child: Column(children: [
           GeoHeader(
             title: loc.rankings,
-            subtitle: 'Los mejores exploradores',
+            subtitle: loc.rankingsSub,
             emoji: '🏆',
             accent: Geo.yellow),
           SizedBox(
@@ -114,20 +115,20 @@ class _RankingsScreenState extends State<RankingsScreen>
           ),
           const SizedBox(height: 6),
           Expanded(child: TabBarView(controller: _tabCtrl, children: [
-            tab(0, 'dailyScore',                  '🎯', 'puntos'),
-            tab(1, 'globalStars',                 '⭐', 'estrellas'),
-            tab(2, GameCategory.animals.totalKey, '⭐', 'estrellas'),
-            tab(3, 'flagsRecord',                 '🔥', 'racha'),
-            tab(4, 'capitalsRecord',              '🔥', 'racha'),
-            tab(5, 'worldleRecord',               '🔥', 'racha'),
-            tab(6, 'worldMarketRecord',           '🔥', 'racha'),
-            tab(7, RecordKeys.reverseFlags,       '🏆', 'aciertos'),
-            tab(8, RecordKeys.trueFalse,          '🏆', 'aciertos'),
-            tab(9, RecordKeys.order,              '🔥', 'rondas'),
-            tab(10, RecordKeys.neighbors,         '🏆', 'aciertos'),
-            tab(11, RecordKeys.currencyLang,      '🏆', 'aciertos'),
-            tab(12, RecordKeys.nameRegion('mundo'), '🌍', 'países'),
-            tab(13, RecordKeys.silhouettes,       '🏆', 'aciertos'),
+            tab(0, 'dailyScore',                  '🎯', loc.unitPoints),
+            tab(1, 'globalStars',                 '⭐', loc.starsWord),
+            tab(2, GameCategory.animals.totalKey, '⭐', loc.starsWord),
+            tab(3, 'flagsRecord',                 '🔥', loc.unitStreak),
+            tab(4, 'capitalsRecord',              '🔥', loc.unitStreak),
+            tab(5, 'worldleRecord',               '🔥', loc.unitStreak),
+            tab(6, 'worldMarketRecord',           '🔥', loc.unitStreak),
+            tab(7, RecordKeys.reverseFlags,       '🏆', loc.statCorrect),
+            tab(8, RecordKeys.trueFalse,          '🏆', loc.statCorrect),
+            tab(9, RecordKeys.order,              '🔥', loc.statRounds),
+            tab(10, RecordKeys.neighbors,         '🏆', loc.statCorrect),
+            tab(11, RecordKeys.currencyLang,      '🏆', loc.statCorrect),
+            tab(12, RecordKeys.nameRegion('mundo'), '🌍', loc.unitCountries),
+            tab(13, RecordKeys.silhouettes,       '🏆', loc.statCorrect),
           ])),
         ])),
       ),
@@ -194,7 +195,8 @@ class _RankTab extends StatelessWidget {
                   icon: icon)),
                 if (rest.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  GeoSectionTitle('Clasificación · $unit',
+                  GeoSectionTitle(
+                      context.watch<LanguageProvider>().loc.rankClassification(unit),
                       color: Geo.yellow),
                 ],
                 for (int i = 0; i < rest.length; i++)
@@ -239,12 +241,12 @@ class _Podium extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           for (final i in order)
-            Expanded(child: _column(i, entries[i])),
+            Expanded(child: _column(context, i, entries[i])),
         ]),
     );
   }
 
-  Widget _column(int i, _PodiumEntry e) {
+  Widget _column(BuildContext context, int i, _PodiumEntry e) {
     final c = _colors[i];
     return Column(mainAxisSize: MainAxisSize.min, children: [
       Text(_medals[i], style: TextStyle(fontSize: i == 0 ? 34 : 26)),
@@ -262,7 +264,9 @@ class _Podium extends StatelessWidget {
             style: TextStyle(color: Geo.bgDeep,
                 fontSize: i == 0 ? 24 : 19, fontWeight: FontWeight.w900)))),
       const SizedBox(height: 6),
-      Text(e.me ? '${e.name} (tú)' : e.name,
+      Text(e.me
+          ? '${e.name} ${context.read<LanguageProvider>().loc.youSuffix}'
+          : e.name,
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(
               color: e.me ? Geo.accentL : Colors.white,
@@ -316,7 +320,8 @@ class _RankRow extends StatelessWidget {
             style: TextStyle(color: me ? Geo.accentL : Colors.white70,
                 fontWeight: FontWeight.w900)))),
       const SizedBox(width: 10),
-      Expanded(child: Text(me ? '$name (tú)' : name,
+      Expanded(child: Text(
+          me ? '$name ${context.read<LanguageProvider>().loc.youSuffix}' : name,
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: me ? Geo.accentL : Colors.white,
               fontWeight: FontWeight.w800, fontSize: 14.5))),

@@ -5,6 +5,8 @@ import '../data/silhouettes_data.dart';
 import '../data/world_data.dart';
 import '../data/world_market_data.dart';
 import '../data/worldle_data.dart';
+import 'app_localizations.dart';
+import 'app_localizations_extra.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Generador de preguntas para los modos rápidos (Reto diario, Banderas al
@@ -46,7 +48,13 @@ class TFStatement {
 
 class QuizFactory {
   final Random rng;
-  QuizFactory([int? seed]) : rng = Random(seed);
+  /// Idioma de los enunciados (los nombres de países siguen los datos).
+  final AppLocalizations loc;
+  QuizFactory([int? seed, this.loc = const AppLocalizations('es')])
+      : rng = Random(seed);
+
+  /// Nombre del país traducido (los datos están en español).
+  String _n(String es) => loc.countryL(es);
 
   // Índices de opciones incorrectas con valores distintos entre sí y del correcto
   List<String> _wrong(int count, int total, String Function(int) value,
@@ -75,28 +83,28 @@ class QuizFactory {
   // ── Preguntas ──────────────────────────────────────────────────────────────
   QuizQuestion flagToCountry() {
     final c = rng.nextInt(WorldData.length);
-    return _build(QuizKind.flagToCountry, '¿De qué país es esta bandera?',
-        WorldData.flag(c), true, WorldData.country(c),
-        _wrong(3, WorldData.length, WorldData.country, WorldData.country(c)),
-        false, '${WorldData.flag(c)} ${WorldData.country(c)}');
+    return _build(QuizKind.flagToCountry, loc.qFlagToCountry,
+        WorldData.flag(c), true, _n(WorldData.country(c)),
+        _wrong(3, WorldData.length, WorldData.country, WorldData.country(c))
+            .map(_n).toList(),
+        false, '${WorldData.flag(c)} ${_n(WorldData.country(c))}');
   }
 
   QuizQuestion countryToFlag() {
     final c = rng.nextInt(WorldData.length);
-    return _build(QuizKind.countryToFlag, '¿Cuál es la bandera de…?',
-        WorldData.country(c), false, WorldData.flag(c),
+    return _build(QuizKind.countryToFlag, loc.qCountryToFlag,
+        _n(WorldData.country(c)), false, WorldData.flag(c),
         _wrong(3, WorldData.length, WorldData.flag, WorldData.flag(c)),
-        true, '${WorldData.flag(c)} ${WorldData.country(c)}');
+        true, '${WorldData.flag(c)} ${_n(WorldData.country(c))}');
   }
 
   QuizQuestion capital() {
     final c = rng.nextInt(WorldData.length);
-    return _build(QuizKind.capital, '¿Cuál es la capital de…?',
-        '${WorldData.flag(c)} ${WorldData.country(c)}', false,
+    return _build(QuizKind.capital, loc.qCapital,
+        '${WorldData.flag(c)} ${_n(WorldData.country(c))}', false,
         WorldData.capital(c),
         _wrong(3, WorldData.length, WorldData.capital, WorldData.capital(c)),
-        false, 'La capital de ${WorldData.country(c)} es '
-            '${WorldData.capital(c)}');
+        false, loc.capitalIs(_n(WorldData.country(c)), WorldData.capital(c)));
   }
 
   QuizQuestion population() {
@@ -108,29 +116,30 @@ class QuizFactory {
     } while (b.name == a.name || b.population == a.population);
     final winner = a.population > b.population ? a : b;
     final loser  = winner == a ? b : a;
-    return _build(QuizKind.population, '¿Qué país tiene más habitantes?',
-        '👥', true, '${winner.flag} ${winner.name}',
-        ['${loser.flag} ${loser.name}'], false,
-        '${winner.name}: ${winner.populationFormatted} · '
-        '${loser.name}: ${loser.populationFormatted}');
+    return _build(QuizKind.population, loc.qPopulation,
+        '👥', true, '${winner.flag} ${_n(winner.name)}',
+        ['${loser.flag} ${_n(loser.name)}'], false,
+        '${_n(winner.name)}: ${winner.populationFormatted} · '
+        '${_n(loser.name)}: ${loser.populationFormatted}');
   }
+
 
   QuizQuestion currency() {
     final list = WorldleData.countries;
     final c = list[rng.nextInt(list.length)];
-    return _build(QuizKind.currency, '¿Qué moneda se usa en…?',
-        '${c.flag} ${c.name}', false, c.currency,
+    return _build(QuizKind.currency, loc.qCurrency,
+        '${c.flag} ${_n(c.name)}', false, c.currency,
         _wrong(3, list.length, (i) => list[i].currency, c.currency),
-        false, 'En ${c.name} se paga con: ${c.currency}');
+        false, loc.paysWith(_n(c.name), c.currency));
   }
 
   QuizQuestion language() {
     final list = WorldleData.countries;
     final c = list[rng.nextInt(list.length)];
-    return _build(QuizKind.language, '¿Qué idioma se habla en…?',
-        '${c.flag} ${c.name}', false, c.language,
+    return _build(QuizKind.language, loc.qLanguage,
+        '${c.flag} ${_n(c.name)}', false, c.language,
         _wrong(3, list.length, (i) => list[i].language, c.language),
-        false, 'En ${c.name} se habla principalmente ${c.language}');
+        false, loc.speaks(_n(c.name), c.language));
   }
 
   // ── Vecinos ────────────────────────────────────────────────────────────────
@@ -157,11 +166,11 @@ class QuizFactory {
       final c = WorldData.country(rng.nextInt(WorldData.length));
       if (c != name && !ns.contains(c) && !wrong.contains(c)) wrong.add(c);
     }
-    return _build(QuizKind.neighbor, '¿Qué país tiene frontera con…?',
-        '${flagOf(name)} $name', false,
-        '${flagOf(correct)} $correct',
-        [for (final w in wrong) '${flagOf(w)} $w'], false,
-        'Vecinos de $name: ${ns.join(', ')}');
+    return _build(QuizKind.neighbor, loc.qNeighbor,
+        '${flagOf(name)} ${_n(name)}', false,
+        '${flagOf(correct)} ${_n(correct)}',
+        [for (final w in wrong) '${flagOf(w)} ${_n(w)}'], false,
+        loc.neighborsOf(_n(name), ns.map(_n).join(', ')));
   }
 
   // ── Siluetas ───────────────────────────────────────────────────────────────
@@ -195,10 +204,11 @@ class QuizFactory {
     opts.insert(idx, name);
     return QuizQuestion(
       kind: QuizKind.silhouette,
-      prompt: '¿De qué país es esta silueta?',
+      prompt: loc.qSilhouette,
       subject: name, subjectIsEmoji: false,
-      options: opts, optionsAreEmoji: false, correct: idx,
-      explanation: '${flagOf(name)} $name',
+      options: [for (final o in opts) _n(o)],
+      optionsAreEmoji: false, correct: idx,
+      explanation: '${flagOf(name)} ${_n(name)}',
       silhouette: name);
   }
 
@@ -239,24 +249,25 @@ class QuizFactory {
             : _wrong(1, WorldData.length, WorldData.capital,
                 WorldData.capital(c)).first;
         return TFStatement(
-            'La capital de ${WorldData.country(c)} es $shown',
+            loc.capitalIs(_n(WorldData.country(c)), shown),
             WorldData.flag(c), truth,
-            'La capital de ${WorldData.country(c)} es ${WorldData.capital(c)}');
+            loc.capitalIs(_n(WorldData.country(c)), WorldData.capital(c)));
       case 1: // Bandera
         final c = rng.nextInt(WorldData.length);
         final shown = truth ? WorldData.flag(c)
             : _wrong(1, WorldData.length, WorldData.flag,
                 WorldData.flag(c)).first;
-        return TFStatement('Esta es la bandera de ${WorldData.country(c)}',
+        return TFStatement(loc.tfFlag(_n(WorldData.country(c))),
             shown, truth,
-            'La bandera de ${WorldData.country(c)} es ${WorldData.flag(c)}');
+            loc.tfFlagTruth(_n(WorldData.country(c)), WorldData.flag(c)));
       case 2: // Continente
         final w = kWMCountries[rng.nextInt(kWMCountries.length)];
         final others = _continents.where((x) => x != w.continent).toList();
         final shown = truth ? w.continent
             : others[rng.nextInt(others.length)];
-        return TFStatement('${w.name} está en $shown', w.flag, truth,
-            '${w.name} está en ${w.continent}');
+        return TFStatement(
+            loc.tfContinent(_n(w.name), loc.continentName(shown)), w.flag, truth,
+            loc.tfContinent(_n(w.name), loc.continentName(w.continent)));
       case 3: // Población
         final a = kWMCountries[rng.nextInt(kWMCountries.length)];
         WMCountry b;
@@ -264,25 +275,25 @@ class QuizFactory {
           b = kWMCountries[rng.nextInt(kWMCountries.length)];
         } while (b.name == a.name || b.population == a.population);
         return TFStatement(
-            '${a.name} tiene más habitantes que ${b.name}',
+            loc.tfMorePeople(_n(a.name), _n(b.name)),
             '${a.flag} ${b.flag}', a.population > b.population,
-            '${a.name}: ${a.populationFormatted} · '
-            '${b.name}: ${b.populationFormatted}');
+            '${_n(a.name)}: ${a.populationFormatted} · '
+            '${_n(b.name)}: ${b.populationFormatted}');
       case 4: // Moneda
         final list = WorldleData.countries;
         final c = list[rng.nextInt(list.length)];
         final shown = truth ? c.currency
             : _wrong(1, list.length, (i) => list[i].currency, c.currency).first;
-        return TFStatement('En ${c.name} se paga con: $shown', c.flag, truth,
-            'En ${c.name} se paga con: ${c.currency}');
+        return TFStatement(loc.paysWith(_n(c.name), shown), c.flag, truth,
+            loc.paysWith(_n(c.name), c.currency));
       default: // Idioma
         final list = WorldleData.countries;
         final c = list[rng.nextInt(list.length)];
         final shown = truth ? c.language
             : _wrong(1, list.length, (i) => list[i].language, c.language).first;
-        return TFStatement('En ${c.name} se habla principalmente $shown',
+        return TFStatement(loc.speaks(_n(c.name), shown),
             c.flag, truth,
-            'En ${c.name} se habla principalmente ${c.language}');
+            loc.speaks(_n(c.name), c.language));
     }
   }
 

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/app_localizations.dart';
+import '../services/app_localizations_extra.dart';
 
 enum GameCategory { gallery, animals }
 
@@ -21,6 +23,16 @@ extension GameCategoryX on GameCategory {
       case GameCategory.animals: return 'Animales salvajes';
     }
   }
+  /// Nombre traducido al idioma de la app.
+  String label(AppLocalizations l) => switch (this) {
+    GameCategory.gallery => l.catGallery,
+    GameCategory.animals => l.catAnimals,
+  };
+  /// Subtítulo traducido al idioma de la app.
+  String labelSub(AppLocalizations l) => switch (this) {
+    GameCategory.gallery => l.catGallerySub,
+    GameCategory.animals => l.catAnimalsSub,
+  };
   String get emoji {
     switch (this) {
       case GameCategory.gallery: return '🖼️';

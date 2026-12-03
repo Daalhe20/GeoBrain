@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/game_category.dart';
 import '../services/auth_service.dart';
+import '../services/app_localizations_extra.dart';
 import '../services/language_provider.dart';
 import '../widgets/coin_emoji.dart';
 import '../widgets/geo_ui.dart';
@@ -77,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                     children: [
-                      const GeoSectionTitle('Tus colecciones'),
+                      GeoSectionTitle(loc.yourCollections),
                       for (int i = 0; i < GameCategory.values.length; i++) ...[
                         GeoAppear(
                           index: i,
@@ -96,9 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             const Text('💡', style: TextStyle(fontSize: 26)),
                             const SizedBox(width: 12),
                             Expanded(child: Text(
-                              'Consejo: si te atascas, usa una lupa 🔍 para '
-                              'colocar una pieza automáticamente. Puedes '
-                              'comprarlas en la tienda.',
+                              loc.magnifierTip,
                               style: TextStyle(
                                   color: Colors.white.withAlpha(160),
                                   fontSize: 12.5, height: 1.4))),
@@ -131,7 +130,9 @@ class _CategoryCard extends StatelessWidget {
     final map   = (data[cat.starsKey] as Map?) ?? const {};
     final done  = map.values.where((v) => ((v as int?) ?? 0) > 0).length;
 
-    final name  = CategoryPhotos.getLevelName(cat, level);
+    final loc   = context.watch<LanguageProvider>().loc;
+    final raw   = CategoryPhotos.getLevelName(cat, level);
+    final name  = raw == null ? null : loc.animalName(raw);
 
     return GeoPressable(
       onTap: onTap,
@@ -172,19 +173,19 @@ class _CategoryCard extends StatelessWidget {
                     Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(cat.displayName,
+                        Text(cat.label(loc),
                             style: const TextStyle(color: Colors.white,
                                 fontSize: 21, fontWeight: FontWeight.w900)),
-                        Text(cat.subtitle, style: TextStyle(
+                        Text(cat.labelSub(loc), style: TextStyle(
                             color: Colors.white.withAlpha(200),
                             fontSize: 12.5)),
                       ])),
                   ]),
                   const SizedBox(height: 16),
                   Row(children: [
-                    _miniStat(Icons.flag_rounded, '$done/100', 'niveles'),
+                    _miniStat(Icons.flag_rounded, '$done/100', loc.levelsWord),
                     const SizedBox(width: 10),
-                    _miniStat(Icons.star_rounded, '$stars/500', 'estrellas'),
+                    _miniStat(Icons.star_rounded, '$stars/500', loc.starsWord),
                   ]),
                   const SizedBox(height: 12),
                   ClipRRect(
@@ -210,8 +211,8 @@ class _CategoryCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Expanded(child: Text(
                         name != null
-                            ? 'Continuar · Nivel $level · $name'
-                            : 'Continuar · Nivel $level',
+                            ? '${loc.continueLevel(level)} · $name'
+                            : loc.continueLevel(level),
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white,
                             fontSize: 14, fontWeight: FontWeight.w800))),

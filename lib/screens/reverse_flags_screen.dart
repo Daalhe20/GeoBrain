@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../services/auth_service.dart';
+import '../services/language_provider.dart';
 import '../services/quiz_factory.dart';
 import '../widgets/game_widgets.dart';
 import '../widgets/geo_ui.dart';
@@ -17,7 +20,7 @@ class _ReverseFlagsScreenState extends State<ReverseFlagsScreen> {
   static const _maxLives = 3;
 
   final _auth = AuthService();
-  QuizFactory _factory = QuizFactory();
+  late QuizFactory _factory;
   late QuizQuestion _q;
   int  _score  = 0;
   int  _lives  = _maxLives;
@@ -28,6 +31,7 @@ class _ReverseFlagsScreenState extends State<ReverseFlagsScreen> {
   @override
   void initState() {
     super.initState();
+    _factory = QuizFactory(null, context.read<LanguageProvider>().loc);
     _q = _factory.countryToFlag();
     _auth.getRecord(RecordKeys.reverseFlags).then((r) {
       if (mounted) setState(() => _record = r);
@@ -53,22 +57,23 @@ class _ReverseFlagsScreenState extends State<ReverseFlagsScreen> {
     final isNew = await _auth.saveRecord(RecordKeys.reverseFlags, _score);
     if (isNew) _record = _score;
     if (!mounted) return;
+    final loc = context.read<LanguageProvider>().loc;
     final again = await showGameOver(context,
       emoji: '🪞',
-      title: 'Espejo',
+      title: loc.modeMirror,
       score: '$_score',
-      subtitle: _score == 1 ? 'bandera reconocida' : 'banderas reconocidas',
+      subtitle: _score == 1 ? loc.flagRecognized : loc.flagsRecognized,
       accent: _accent, record: _record, newRecord: isNew,
       stats: [
-        ('✅', '$_score', 'aciertos'),
-        ('📝', '$_answered', 'respuestas'),
+        ('✅', '$_score', loc.statCorrect),
+        ('📝', '$_answered', loc.statAnswers),
         ('🎯', '${_answered == 0 ? 0 : (_score * 100 / _answered).round()} %',
-            'precisión'),
+            loc.statAccuracy),
       ]);
     if (!mounted) return;
     if (again == true) {
       setState(() {
-        _factory = QuizFactory();
+        _factory = QuizFactory(null, context.read<LanguageProvider>().loc);
         _q = _factory.countryToFlag();
         _score = 0; _answered = 0; _lives = _maxLives; _picked = null;
       });
@@ -78,14 +83,16 @@ class _ReverseFlagsScreenState extends State<ReverseFlagsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final loc = context.watch<LanguageProvider>().loc;
+    return Scaffold(
     backgroundColor: Geo.bgDeep,
     body: GeoBackground(
       accent: _accent,
       child: SafeArea(child: Column(children: [
         GeoHeader(
-          title: 'Espejo',
-          subtitle: 'Récord: $_record',
+          title: loc.modeMirror,
+          subtitle: loc.recordValue(_record),
           emoji: '🪞', accent: _accent,
           actions: [
             LivesRow(lives: _lives, max: _maxLives),
@@ -107,4 +114,5 @@ class _ReverseFlagsScreenState extends State<ReverseFlagsScreen> {
       ])),
     ),
   );
+  }
 }

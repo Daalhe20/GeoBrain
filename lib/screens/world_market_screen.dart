@@ -3,7 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import '../data/world_market_data.dart';
+import '../services/app_localizations.dart';
+import '../services/app_localizations_extra.dart';
+import '../services/language_provider.dart';
 
 // ── GeoMemory generic chrome — only neutral bg/card colors change.
 // World Market identity colors (blue gradients, orange streak, gold record)
@@ -168,7 +172,9 @@ class _WorldMarketScreenState extends State<WorldMarketScreen>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    context.watch<LanguageProvider>();
+    return Scaffold(
     backgroundColor: _kBgDeep,
     body: AnimatedBuilder(
       animation: _bgCtrl,
@@ -181,6 +187,10 @@ class _WorldMarketScreenState extends State<WorldMarketScreen>
           Expanded(child: _buildGame()),
         ])),
       ])));
+  }
+
+  /// Textos en el idioma elegido (build se suscribe con watch).
+  AppLocalizations get _l => context.read<LanguageProvider>().loc;
 
   // ── Header ────────────────────────────────────────────────────────────────
   Widget _buildHeader() => Container(
@@ -202,11 +212,11 @@ class _WorldMarketScreenState extends State<WorldMarketScreen>
       const SizedBox(width: 12),
       const Text('📊', style: TextStyle(fontSize: 20)),
       const SizedBox(width: 8),
-      const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('WORLD MARKET', style: TextStyle(color: Colors.white,
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('WORLD MARKET', style: TextStyle(color: Colors.white,
             fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 1.5)),
-        Text('Adivina la población',
-            style: TextStyle(color: Colors.white38, fontSize: 10)),
+        Text(_l.guessPopulation,
+            style: const TextStyle(color: Colors.white38, fontSize: 10)),
       ]),
       const Spacer(),
       // Streak chip — naranja (identidad World Market)
@@ -256,8 +266,7 @@ class _WorldMarketScreenState extends State<WorldMarketScreen>
                   style: const TextStyle(fontSize: 22)),
               const SizedBox(width: 10),
               Text(
-                _askMore ? '¿Cuál tiene MÁS habitantes?'
-                         : '¿Cuál tiene MENOS habitantes?',
+                _askMore ? _l.whichMore : _l.whichFewer,
                 style: const TextStyle(color: Colors.white, fontSize: 15,
                     fontWeight: FontWeight.w900),
                 textAlign: TextAlign.center),
@@ -343,12 +352,12 @@ class _WorldMarketScreenState extends State<WorldMarketScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(country.name, style: const TextStyle(
+                        Text(_l.countryL(country.name), style: const TextStyle(
                             color: Colors.white, fontSize: 22,
                             fontWeight: FontWeight.w900),
                             overflow: TextOverflow.ellipsis),
                         const SizedBox(height: 4),
-                        Text(country.continent, style: TextStyle(
+                        Text(_l.continentName(country.continent), style: TextStyle(
                             color: Colors.white.withAlpha(110), fontSize: 12)),
                         const SizedBox(height: 10),
                         AnimatedSwitcher(
@@ -376,10 +385,11 @@ class _WorldMarketScreenState extends State<WorldMarketScreen>
         color: Colors.white.withAlpha(10),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white.withAlpha(22))),
-    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-      Text('👥', style: TextStyle(fontSize: 13)),
-      SizedBox(width: 5),
-      Text('??? hab.', style: TextStyle(color: Colors.white38, fontSize: 12)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      const Text('👥', style: TextStyle(fontSize: 13)),
+      const SizedBox(width: 5),
+      Text('??? ${_l.inhabShort}',
+          style: const TextStyle(color: Colors.white38, fontSize: 12)),
     ]));
 
   Widget _popBadge(String pop, bool highlight) => Container(
@@ -435,6 +445,7 @@ class _GameOverDialogState extends State<_GameOverDialog>
     final lessCountry = widget.left.population <= widget.right.population
         ? widget.left : widget.right;
     final correctWas  = widget.askMore ? moreCountry : lessCountry;
+    final loc         = context.watch<LanguageProvider>().loc;
 
     return Center(child: ScaleTransition(
       scale: _scale,
@@ -458,7 +469,7 @@ class _GameOverDialogState extends State<_GameOverDialog>
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text('💀', style: TextStyle(fontSize: 52)),
               const SizedBox(height: 8),
-              const Text('¡GAME OVER!', style: TextStyle(color: Colors.white,
+              Text(loc.gameOverBang, style: const TextStyle(color: Colors.white,
                   fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 2)),
               const SizedBox(height: 6),
 
@@ -472,7 +483,7 @@ class _GameOverDialogState extends State<_GameOverDialog>
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: _kBorder)),
                 child: Column(children: [
-                  Text('La respuesta correcta era:',
+                  Text(loc.correctAnswerWas,
                       style: TextStyle(
                           color: Colors.white.withAlpha(140), fontSize: 11)),
                   const SizedBox(height: 6),
@@ -480,9 +491,11 @@ class _GameOverDialogState extends State<_GameOverDialog>
                     Text(correctWas.flag,
                         style: const TextStyle(fontSize: 26)),
                     const SizedBox(width: 8),
-                    Text(correctWas.name, style: const TextStyle(
+                    Flexible(child: Text(loc.countryL(correctWas.name),
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
                         color: Colors.white, fontSize: 15,
-                        fontWeight: FontWeight.w900)),
+                        fontWeight: FontWeight.w900))),
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -499,9 +512,9 @@ class _GameOverDialogState extends State<_GameOverDialog>
               const SizedBox(height: 14),
 
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                _stat('🔥', 'Racha', '${widget.streak}'),
+                _stat('🔥', loc.streakWord, '${widget.streak}'),
                 const SizedBox(width: 32),
-                _stat('🏆', 'Récord', '${widget.record}'),
+                _stat('🏆', loc.recordWord, '${widget.record}'),
               ]),
 
               if (widget.isNewRecord) ...[
@@ -515,10 +528,11 @@ class _GameOverDialogState extends State<_GameOverDialog>
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [BoxShadow(
                         color: Colors.amber.withAlpha(100), blurRadius: 16)]),
-                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('🥇', style: TextStyle(fontSize: 18)),
-                    SizedBox(width: 8),
-                    Text('¡NUEVO RÉCORD!', style: TextStyle(color: Colors.black,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('🥇', style: TextStyle(fontSize: 18)),
+                    const SizedBox(width: 8),
+                    Text(loc.newRecordBang, style: const TextStyle(
+                        color: Colors.black,
                         fontWeight: FontWeight.w900, fontSize: 14,
                         letterSpacing: 1)),
                   ])),
@@ -527,12 +541,12 @@ class _GameOverDialogState extends State<_GameOverDialog>
               const SizedBox(height: 22),
 
               // Botón revancha — identidad WM (azul oscuro), sin cambio
-              _btn('🔄  Revancha', const LinearGradient(
+              _btn('🔄  ${loc.rematchBtn}', const LinearGradient(
                   colors: [Color(0xFF1565C0), Color(0xFF0D47A1)]),
                   widget.onRetry),
               const SizedBox(height: 10),
               // Botón salir — GeoMemory card gradient
-              _btn('🏠  Volver al menú', LinearGradient(
+              _btn('🏠  ${loc.backToMenu}', LinearGradient(
                   colors: [_kBgCard, const Color(0xFF071525)]),
                   widget.onExit),
             ]))))));

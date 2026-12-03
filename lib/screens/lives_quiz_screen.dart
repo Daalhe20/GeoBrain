@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations.dart';
+import '../services/app_localizations_extra.dart';
 import '../services/auth_service.dart';
+import '../services/language_provider.dart';
 import '../services/quiz_factory.dart';
 import '../widgets/game_widgets.dart';
 import '../widgets/geo_ui.dart';
@@ -8,7 +12,9 @@ import '../widgets/geo_ui.dart';
 /// Modo de preguntas con 3 vidas, reutilizable.
 /// Se usa para «Fronteras», «Pasaporte» y «Siluetas».
 class LivesQuizScreen extends StatefulWidget {
-  final String title, subtitle, emoji, recordKey, unit;
+  /// Textos traducidos: se resuelven con el idioma actual.
+  final String Function(AppLocalizations l) title, subtitle, unit;
+  final String emoji, recordKey;
   final Color accent;
   final QuizQuestion Function(QuizFactory f) next;
 
@@ -25,33 +31,33 @@ class LivesQuizScreen extends StatefulWidget {
 
   /// 🧭 Fronteras: ¿qué país tiene frontera con X?
   factory LivesQuizScreen.neighbors() => LivesQuizScreen(
-    title: 'Fronteras',
-    subtitle: '¿Quién tiene frontera con quién?',
+    title: (l) => l.modeBorders,
+    subtitle: (l) => l.modeBordersSub,
     emoji: '🧭',
     recordKey: RecordKeys.neighbors,
-    unit: 'aciertos',
+    unit: (l) => l.statCorrect,
     accent: const Color(0xFF8D6E63),
     next: (f) => f.neighbor(),
   );
 
   /// 🛂 Pasaporte: monedas e idiomas.
   factory LivesQuizScreen.currencyLanguage() => LivesQuizScreen(
-    title: 'Pasaporte',
-    subtitle: 'Monedas e idiomas del mundo',
+    title: (l) => l.modePassport,
+    subtitle: (l) => l.modePassportSub,
     emoji: '🛂',
     recordKey: RecordKeys.currencyLang,
-    unit: 'aciertos',
+    unit: (l) => l.statCorrect,
     accent: const Color(0xFFFFB300),
     next: (f) => f.currencyOrLanguage(),
   );
 
   /// 🗾 Siluetas: adivina el país por su forma.
   factory LivesQuizScreen.silhouettes() => LivesQuizScreen(
-    title: 'Siluetas',
-    subtitle: 'Adivina el país por su forma',
+    title: (l) => l.modeSilhouettes,
+    subtitle: (l) => l.modeSilhouettesSub,
     emoji: '🗾',
     recordKey: RecordKeys.silhouettes,
-    unit: 'siluetas reconocidas',
+    unit: (l) => l.silhouettesRecognized,
     accent: const Color(0xFF26C6DA),
     next: (f) => f.silhouette(),
   );
@@ -64,7 +70,7 @@ class _LivesQuizScreenState extends State<LivesQuizScreen> {
   static const _maxLives = 3;
 
   final _auth = AuthService();
-  QuizFactory _factory = QuizFactory();
+  late QuizFactory _factory;
   late QuizQuestion _q;
   int  _score = 0, _lives = _maxLives, _record = 0, _streak = 0;
   int  _answered = 0, _bestStreak = 0;
@@ -73,6 +79,7 @@ class _LivesQuizScreenState extends State<LivesQuizScreen> {
   @override
   void initState() {
     super.initState();
+    _factory = QuizFactory(null, context.read<LanguageProvider>().loc);
     _q = widget.next(_factory);
     _auth.getRecord(widget.recordKey).then((r) {
       if (mounted) setState(() => _record = r);
@@ -104,22 +111,23 @@ class _LivesQuizScreenState extends State<LivesQuizScreen> {
     final isNew = await _auth.saveRecord(widget.recordKey, _score);
     if (isNew) _record = _score;
     if (!mounted) return;
+    final loc = context.read<LanguageProvider>().loc;
     final again = await showGameOver(context,
       emoji: widget.emoji,
-      title: widget.title,
+      title: widget.title(loc),
       score: '$_score',
-      subtitle: widget.unit,
+      subtitle: widget.unit(loc),
       accent: widget.accent, record: _record, newRecord: isNew,
       stats: [
-        ('✅', '$_score', 'aciertos'),
-        ('🔥', '$_bestStreak', 'mejor racha'),
+        ('✅', '$_score', loc.statCorrect),
+        ('🔥', '$_bestStreak', loc.statBestStreak),
         ('🎯', '${_answered == 0 ? 0 : (_score * 100 / _answered).round()} %',
-            'precisión'),
+            loc.statAccuracy),
       ]);
     if (!mounted) return;
     if (again == true) {
       setState(() {
-        _factory = QuizFactory();
+        _factory = QuizFactory(null, loc);
         _q = widget.next(_factory);
         _score = 0; _streak = 0; _answered = 0; _bestStreak = 0;
         _lives = _maxLives; _picked = null;
@@ -130,14 +138,16 @@ class _LivesQuizScreenState extends State<LivesQuizScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final loc = context.watch<LanguageProvider>().loc;
+    return Scaffold(
     backgroundColor: Geo.bgDeep,
     body: GeoBackground(
       accent: widget.accent,
       child: SafeArea(child: Column(children: [
         GeoHeader(
-          title: widget.title,
-          subtitle: 'Récord: $_record',
+          title: widget.title(loc),
+          subtitle: loc.recordValue(_record),
           emoji: widget.emoji, accent: widget.accent,
           actions: [
             LivesRow(lives: _lives, max: _maxLives),
@@ -160,4 +170,5 @@ class _LivesQuizScreenState extends State<LivesQuizScreen> {
       ])),
     ),
   );
+  }
 }

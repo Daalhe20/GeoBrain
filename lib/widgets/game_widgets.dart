@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../services/app_localizations_extra.dart';
+import '../services/language_provider.dart';
 import '../services/quiz_factory.dart';
 import 'geo_ui.dart';
 import 'silhouette_view.dart';
@@ -235,23 +238,21 @@ class _GameOverCard extends StatelessWidget {
     required this.newRecord, required this.stats, required this.extra,
   });
 
-  String get _phrase {
+  String _phrase(BuildContext context) {
+    final loc = context.read<LanguageProvider>().loc;
     final s = int.tryParse(score.split('/').first) ?? 0;
-    if (newRecord) return 'Has movido la frontera de tu récord';
+    if (newRecord) return loc.phraseNewRecord;
     if (record != null && record! > 0 && s >= record! * 0.8) {
-      return '¡Te has quedado a un paso de tu marca!';
+      return loc.phraseClose;
     }
-    const phrases = [
-      'Ningún explorador dibujó el mapa a la primera',
-      'Cada partida suma kilómetros a tu brújula',
-      'El mundo es grande: ¡a por la revancha!',
-      'Hasta Magallanes necesitó varios intentos',
-    ];
+    final phrases = loc.randomPhrases;
     return phrases[DateTime.now().second % phrases.length];
   }
 
   @override
-  Widget build(BuildContext context) => Center(child: Padding(
+  Widget build(BuildContext context) {
+    final loc = context.watch<LanguageProvider>().loc;
+    return Center(child: Padding(
     padding: const EdgeInsets.all(22),
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 400),
@@ -282,7 +283,7 @@ class _GameOverCard extends StatelessWidget {
                       colors: [accent, Color.lerp(accent, Colors.black, 0.55)!],
                     )),
                   child: Column(children: [
-                    Text('RESUMEN DE EXPEDICIÓN', style: TextStyle(
+                    Text(loc.expeditionSummary, style: TextStyle(
                         color: Colors.white.withAlpha(170), fontSize: 10,
                         fontWeight: FontWeight.w900, letterSpacing: 2)),
                     const SizedBox(height: 6),
@@ -346,9 +347,9 @@ class _GameOverCard extends StatelessWidget {
                       if (!newRecord && record != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: GeoChip.emoji('🏆', 'Tu récord: $record',
+                          child: GeoChip.emoji('🏆', loc.yourRecord(record!),
                               Colors.white60)),
-                      Text('“$_phrase”', textAlign: TextAlign.center,
+                      Text('“${_phrase(context)}”', textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white.withAlpha(150),
                               fontSize: 12.5, fontStyle: FontStyle.italic)),
                       if (extra != null) ...[
@@ -358,12 +359,12 @@ class _GameOverCard extends StatelessWidget {
                       const SizedBox(height: 18),
                       Row(children: [
                         Expanded(child: _DialogButton(
-                          label: 'Salir', icon: Icons.logout_rounded,
+                          label: loc.exitBtn, icon: Icons.logout_rounded,
                           primary: false, accent: accent,
                           onTap: () => Navigator.pop(context, false))),
                         const SizedBox(width: 10),
                         Expanded(child: _DialogButton(
-                          label: 'Revancha', icon: Icons.replay_rounded,
+                          label: loc.rematchBtn, icon: Icons.replay_rounded,
                           primary: true, accent: accent,
                           onTap: () => Navigator.pop(context, true))),
                       ]),
@@ -384,11 +385,13 @@ class _GameOverCard extends StatelessWidget {
                     color: Geo.bgDeep.withAlpha(200),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: Geo.yellow, width: 2.5)),
-                  child: const Column(children: [
-                    Text('NUEVO', style: TextStyle(color: Geo.yellow,
+                  child: Column(children: [
+                    Text(loc.stampNew, style: const TextStyle(
+                        color: Geo.yellow,
                         fontSize: 11, fontWeight: FontWeight.w900,
                         letterSpacing: 2, height: 1)),
-                    Text('RÉCORD', style: TextStyle(color: Geo.yellow,
+                    Text(loc.stampRecord, style: const TextStyle(
+                        color: Geo.yellow,
                         fontSize: 15, fontWeight: FontWeight.w900,
                         letterSpacing: 1.5, height: 1.1)),
                   ])))),
@@ -396,6 +399,7 @@ class _GameOverCard extends StatelessWidget {
       ),
     ),
   ));
+  }
 }
 
 class _StatBox extends StatelessWidget {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../services/language_provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../widgets/coin_emoji.dart';
 import '../widgets/geo_ui.dart';
 
@@ -63,7 +64,7 @@ class _ShopScreenState extends State<ShopScreen> {
               return Column(children: [
                 GeoHeader(
                   title: loc.shopTitle,
-                  subtitle: 'Equípate para la expedición',
+                  subtitle: loc.shopSub,
                   emoji: '🛒',
                   accent: Geo.yellow,
                   actions: [
@@ -140,7 +141,8 @@ class _WalletCard extends StatelessWidget {
       boxShadow: [BoxShadow(color: Geo.yellow.withAlpha(35), blurRadius: 20)]),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Text('TU MOCHILA', style: TextStyle(color: Geo.yellow,
+        Text(context.watch<LanguageProvider>().loc.yourBackpack,
+            style: const TextStyle(color: Geo.yellow,
             fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
         const Spacer(),
         Icon(Icons.backpack_rounded, color: Geo.yellow.withAlpha(160),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/app_localizations.dart';
 import '../services/language_provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../widgets/geo_ui.dart';
 import 'edit_profile_screen.dart';
 
@@ -46,19 +47,19 @@ class SettingsScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 // ── Cuenta ─────────────────────────────────────────────
-                const GeoSectionTitle('Cuenta'),
+                GeoSectionTitle(loc.accountSection),
                 _OptionTile(
                   icon: Icons.person_rounded,
                   color: Geo.accentL,
                   title: loc.editProfile,
-                  subtitle: 'Cambia tu nombre y mira tus estadísticas',
+                  subtitle: loc.editProfileSub,
                   onTap: () => Navigator.push(context, MaterialPageRoute(
                       builder: (_) => const EditProfileScreen()))),
 
                 const SizedBox(height: 24),
 
                 // ── Acerca de ──────────────────────────────────────────
-                const GeoSectionTitle('Acerca de'),
+                GeoSectionTitle(loc.aboutSection),
                 GeoCard(
                   child: Row(children: [
                     Container(
@@ -77,7 +78,7 @@ class SettingsScreen extends StatelessWidget {
                             color: Colors.white, fontSize: 17,
                             fontWeight: FontWeight.w900)),
                         const SizedBox(height: 2),
-                        Text('Versión 1.0.0 · Aprende geografía jugando',
+                        Text(loc.aboutVersion,
                             style: TextStyle(
                                 color: Colors.white.withAlpha(120),
                                 fontSize: 12)),

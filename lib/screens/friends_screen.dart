@@ -5,6 +5,7 @@ import '../models/game_category.dart';
 import '../services/auth_service.dart';
 import '../services/duel_service.dart';
 import '../services/language_provider.dart';
+import '../services/app_localizations_extra.dart';
 import '../widgets/geo_ui.dart';
 import '../screens/trivia_screen.dart';
 import 'chat_screen.dart';
@@ -224,9 +225,8 @@ class _FriendsScreenState extends State<FriendsScreen>
           GeoHeader(
             title: loc.friends,
             subtitle: requests > 0
-                ? '$requests solicitud${requests == 1 ? '' : 'es'} pendiente'
-                  '${requests == 1 ? '' : 's'}'
-                : 'Tu equipo de exploradores',
+                ? loc.pendingCount(requests)
+                : loc.friendsSub,
             emoji: '👥',
             accent: _kChatBlue),
           Container(
@@ -572,7 +572,7 @@ class _FriendTile extends StatelessWidget {
                 Expanded(child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text(cat.displayName,
+                    Text(cat.label(context.read<LanguageProvider>().loc),
                         style: const TextStyle(color: Colors.white70, fontSize: 12)),
                     Text('$levelLabel $level  ·  ⭐ $stars',
                         style: const TextStyle(color: Colors.white38, fontSize: 11)),
@@ -681,12 +681,12 @@ class _PendingRequestTile extends StatelessWidget {
               onPressed: onReject,
               icon: const Icon(Icons.close_rounded,
                   color: Colors.redAccent, size: 20),
-              tooltip: 'Rechazar'),
+              tooltip: context.read<LanguageProvider>().loc.rejectTip),
             IconButton(
               onPressed: onAccept,
               icon: const Icon(Icons.check_rounded,
                   color: Colors.greenAccent, size: 20),
-              tooltip: 'Aceptar'),
+              tooltip: context.read<LanguageProvider>().loc.acceptTip),
           ],
         ]),
       );
