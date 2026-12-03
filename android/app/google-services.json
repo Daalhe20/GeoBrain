@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "918779408307",
+    "project_id": "puzzletopia-f6bd7",
+    "storage_bucket": "puzzletopia-f6bd7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:918779408307:android:e13804809bf75215a125c6",
+        "android_client_info": {
+          "package_name": "com.example.geobrain"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC5xZkPOE-6N-VOm6rO0a3TKMTsmLU7-lM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
